@@ -4,8 +4,8 @@
 
 공개 주소: https://density-globe-production.up.railway.app
 
-- 인구 격자: GHS-POP R2023A, GHS-WUP-POP R2025A (모두 2025년), 두 격자의 차이
-- 경계: eFUA (GHS-FUA R2019A, 2015년) 9,031개, eFUA 안의 격자만 보기
+- 인구 격자: GHS-POP R2023A, GHS-WUP-POP R2025A (모두 2025년), eFUA 안의 GHS-POP
+- 경계: eFUA (GHS-FUA R2019A, 2015년) 9,031개
 - 도시 정보: 인구, 총밀도, 체감밀도(1km 인구가중), eFUA와 도시중심부 비교
 
 ## 실행

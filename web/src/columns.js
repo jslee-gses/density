@@ -8,11 +8,9 @@ in vec3 a_box; in float a_shade;
 in vec4 a_cell;
 uniform float u_size, u_height, u_fade; uniform int u_mode;
 out vec3 v_color; out float v_fade;
-${glsl('seq', 'seq')}
-${glsl('dvg', 'div')}
+${glsl('seq')}
 void main(){
-  float g=a_cell.z/(u_size*u_size), w=a_cell.w/(u_size*u_size);
-  float d=u_mode==0?g:u_mode==1?w:max(g,w);
+  float d=(u_mode==0?a_cell.z:a_cell.w)/(u_size*u_size);
   float lat=radians(a_cell.y), k=u_size*.86/(40030.23*cos(lat));
   vec2 m=vec2(a_cell.x/360.+.5, .5-log(tan(PI/4.+lat/2.))/(2.*PI));
   gl_Position=vec4(2.,2.,2.,1.);
@@ -21,7 +19,7 @@ void main(){
   if(dot(projectToSphere(m),u_projection_clipping_plane.xyz)+u_projection_clipping_plane.w<0.) return;
 #endif
   gl_Position=projectTileFor3D(m+a_box.xy*k, a_box.z*d*u_height);
-  v_color=(u_mode==2?dvg(.5+log((w+5.)/(g+5.))/log(1.5)/2.):seq(log(d)/log(50000.)))*a_shade;
+  v_color=seq(log(d)/log(50000.))*a_shade;
   v_fade=u_fade;
 }`;
 const FRAG = `#version 300 es

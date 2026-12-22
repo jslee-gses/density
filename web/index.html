@@ -19,7 +19,7 @@
     <div class="seg" id="grid">
       <label><input type="radio" name="grid" value="ghs" checked><span>GHS-POP</span></label>
       <label><input type="radio" name="grid" value="wup"><span>GHS-WUP</span></label>
-      <label><input type="radio" name="grid" value="diff"><span>차이</span></label>
+      <label><input type="radio" name="grid" value="efua"><span>eFUA</span></label>
     </div>
   </fieldset>
   <fieldset><legend>표현</legend>
@@ -29,7 +29,6 @@
     </div>
   </fieldset>
   <label class="check"><input type="checkbox" id="efua" checked> eFUA 경계 <small id="efuaHint">2015년 기준</small></label>
-  <label class="check"><input type="checkbox" id="mask"> eFUA 안의 격자만 보기</label>
   <div class="search">
     <input id="q" type="search" placeholder="도시 검색 (영문)" aria-label="도시 검색" autocomplete="off">
     <ul id="hits" hidden></ul>
@@ -76,14 +75,14 @@
       <dt>만드는 방법</dt><dd>도시중심부까지의 이동시간, 중심부 면적, 셀 인구, 국가 1인당 GDP로 각 1km 셀이 통근권에 속할 확률을 추정해 묶습니다. 모형은 OECD 공식 FUA로 학습했습니다.</dd>
       <dt>범위</dt><dd>2015년 한 시점, 188개 국가·지역의 도시권 9,031개</dd>
       <dt>특성</dt><dd>통근 통계가 없는 나라까지 같은 기준으로 비교할 수 있습니다. 통근 통계와 행정구역으로 정한 OECD 공식 FUA와는 경계가 다릅니다.</dd>
-      <dt>격자와의 관계</dt><dd>경계 파일만 배포되지만 경계선이 1km 셀을 따라가므로 인구 격자와 정확히 겹칩니다. ‘eFUA 안의 격자만 보기’가 이 성질을 이용합니다.</dd>
+      <dt>격자와의 관계</dt><dd>경계 파일만 배포되지만 경계선이 1km 셀을 따라가므로 인구 격자와 정확히 겹칩니다. ‘eFUA’ 탭은 이 성질을 이용해 GHS-POP 2025년 격자에서 eFUA 안의 셀만 보여줍니다.</dd>
       <dt>출처</dt><dd>Schiavina et al. (2019), Moreno-Monroy et al. (2021). <a href="https://data.jrc.ec.europa.eu/dataset/347f0337-f2da-4592-87b3-e25975ec2c95" target="_blank" rel="noopener">JRC 데이터 카탈로그</a></dd>
     </dl>
   </section>
   <section>
     <h3>읽을 때 주의할 점</h3>
     <ul>
-      <li>두 격자는 뿌리가 같습니다. 차이는 인구 변화가 아니라 추정 방식의 차이입니다.</li>
+      <li>GHS-POP과 GHS-WUP-POP은 뿌리가 같습니다. 두 값의 차이는 인구 변화가 아니라 추정 방식의 차이입니다.</li>
       <li>eFUA의 2025년 인구는 2015년 경계를 고정하고 집계했습니다. 그 뒤 넓어진 시가지는 빠져 있습니다.</li>
       <li>평면 지도의 셀 값에는 ±3%의 압축 오차가 있습니다. 도시 표의 값은 원본에서 계산했습니다.</li>
       <li>국경은 Natural Earth 자료이며 영유권에 대한 견해가 아닙니다.</li>

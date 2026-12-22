@@ -14,14 +14,12 @@ const $ = s => document.querySelector(s);
 const BASE = import.meta.env.BASE_URL + 'data/';
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
 const params = new URLSearchParams(location.search);
+const GRIDS = ['ghs', 'wup', 'efua'];
 const state = {
-  grid: ['ghs', 'wup', 'diff'].includes(params.get('grid')) ? params.get('grid') : 'ghs',
+  // mask=efua는 이전 주소 형식
+  grid: params.get('mask') === 'efua' ? 'efua' : GRIDS.includes(params.get('grid')) ? params.get('grid') : 'ghs',
   form: params.get('form') === '2d' ? '2d' : '3d',
-  mask: params.get('mask') === 'efua',
 };
-const GRIDS = ['ghs', 'wup', 'diff'];
-
-const tileURL = g => `density://${g}${state.mask ? '+' : ''}/{z}/{x}/{y}`;
 
 const [meta, world, efua] = await Promise.all([
   json(BASE + 'meta.json'), import('world-atlas/countries-50m.json').then(m => m.default), json(BASE + 'efua.json')]);
@@ -44,12 +42,12 @@ const map = new maplibregl.Map({
       borders: { type: 'geojson', data: mesh(world, world.objects.countries, (a, b) => a !== b) },
       cities: { type: 'geojson', data: cities },
       efua: { type: 'geojson', data: BASE + 'efua.geojson', tolerance: .2 },
-      ...Object.fromEntries(GRIDS.map(g => [g, { type: 'raster', tiles: [tileURL(g)], tileSize: 256, maxzoom: 7 }])),
+      ...Object.fromEntries(GRIDS.map(g => ['grid-' + g, { type: 'raster', tiles: [`density://${g}/{z}/{x}/{y}`], tileSize: 256, maxzoom: 7 }])),
     },
     layers: [
       { id: 'sea', type: 'background', paint: { 'background-color': '#0c1a24' } },
       { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#1e2c36' } },
-      ...GRIDS.map(g => ({ id: g, type: 'raster', source: g, layout: { visibility: 'none' }, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } })),
+      ...GRIDS.map(g => ({ id: 'grid-' + g, type: 'raster', source: 'grid-' + g, layout: { visibility: 'none' }, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } })),
       { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': '#5b6f7c', 'line-width': .7, 'line-opacity': .7 } },
       { id: 'efua-hit', type: 'fill', source: 'efua', minzoom: 3, paint: { 'fill-opacity': 0 } },
       { id: 'efua-line', type: 'line', source: 'efua', minzoom: 4, paint: { 'line-color': '#ffb27a', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, .4, 8, 1.4], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, .3, 7, .9] } },
@@ -68,32 +66,27 @@ const columns = new ColumnLayer(meta, BASE);
 const use2d = () => state.form === '2d' || map.getZoom() >= 6.5;
 
 function apply() {
-  columns.mode = GRIDS.indexOf(state.grid);
+  columns.mode = state.grid === 'wup' ? 1 : 0;
   columns.visible = state.form === '3d';
-  columns.masked = state.mask;
+  columns.masked = state.grid === 'efua';
   for (const g of GRIDS) {
     const v = g === state.grid && use2d() ? 'visible' : 'none';
-    if (map.getLayoutProperty(g, 'visibility') !== v) map.setLayoutProperty(g, 'visibility', v);
+    if (map.getLayoutProperty('grid-' + g, 'visibility') !== v) map.setLayoutProperty('grid-' + g, 'visibility', v);
   }
   for (const l of ['efua-line', 'efua-hit']) map.setLayoutProperty(l, 'visibility', $('#efua').checked ? 'visible' : 'none');
   map.triggerRepaint();
   legend();
   const u = new URL(location.href);
   u.searchParams.set('grid', state.grid); u.searchParams.set('form', state.form);
-  state.mask ? u.searchParams.set('mask', 'efua') : u.searchParams.delete('mask');
+  u.searchParams.delete('mask');
   history.replaceState(history.state, '', u);
 }
 function legend() {
-  const diff = state.grid === 'diff', col = state.form === '3d' && map.getZoom() < 6.85;
-  $('#lname').textContent = diff ? 'GHS-WUP ÷ GHS-POP' : '인구밀도, 명/km²';
+  const col = state.form === '3d' && map.getZoom() < 6.85;
   $('#lcell').textContent = col ? `약 ${cellFor(map.getZoom())}km 셀` : map.getZoom() < 6 ? '주변 평균' : '1km 셀';
-  $('#ramp').style.background = css(diff ? 'div' : 'seq');
-  $('#ticks').innerHTML = (diff ? [['−33%', 0], ['같음', 50], ['+50%', 100]] : [['1', 0], ['10', 21.3], ['100', 42.6], ['1,000', 63.8], ['1만', 85.1]])
-    .map(([t, p]) => `<span style="left:${p}%">${t}</span>`).join('');
-  $('#lnote').textContent = diff ? '파랑은 GHS-POP, 주황은 GHS-WUP이 더 큰 곳입니다.' : col ? '높이는 밀도에 비례하고, 색은 로그 척도입니다.' : '색은 로그 척도입니다.';
-  const t = state.mask ? meta.totals_efua : meta.totals, d = t.wup - t.ghs;
-  $('#total').textContent = diff ? `${state.mask ? 'eFUA 안' : '세계'} 합계 차이 ${d < 0 ? '−' : '+'}${people(Math.abs(d))} 명`
-    : state.mask ? `eFUA 안 ${people(t[state.grid])} 명, 세계의 ${(t[state.grid] / meta.totals[state.grid] * 100).toFixed(0)}%` : `2025년 세계 ${people(t[state.grid])} 명`;
+  $('#lnote').textContent = col ? '높이는 밀도에 비례하고, 색은 로그 척도입니다.' : '색은 로그 척도입니다.';
+  const world = meta.totals, inside = meta.totals_efua.ghs;
+  $('#total').textContent = state.grid === 'efua' ? `eFUA 안 ${people(inside)} 명, 세계의 ${(inside / world.ghs * 100).toFixed(0)}%` : `2025년 세계 ${people(world[state.grid])} 명`;
   $('#efuaHint').textContent = map.getZoom() < 4 ? '확대하면 표시' : '2015년 기준';
 }
 
@@ -107,6 +100,10 @@ function select(c, fly) {
   if (fly) map.flyTo({ center: [c.lon, c.lat], zoom: Math.min(9, Math.max(6.9, 11.8 - Math.log2(Math.sqrt(c.area)) / 1.4)), pitch: 0, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2200 });
 }
 
+$('#lname').textContent = '인구밀도, 명/km²';
+$('#ramp').style.background = css();
+$('#ticks').innerHTML = [['1', 0], ['10', 21.3], ['100', 42.6], ['1,000', 63.8], ['1만', 85.1]].map(([t, p]) => `<span style="left:${p}%">${t}</span>`).join('');
+
 map.on('load', () => {
   map.addLayer(columns, 'efua-line');
   for (const [name, key] of [['grid', 'grid'], ['form', 'form']]) for (const i of document.getElementsByName(name)) {
@@ -114,9 +111,7 @@ map.on('load', () => {
     i.onchange = () => { state[key] = i.value; apply(); };
   }
   $('#efua').onchange = apply;
-  $('#mask').checked = state.mask;
-  $('#mask').onchange = e => { state.mask = e.target.checked; for (const g of GRIDS) map.getSource(g).setTiles([tileURL(g)]); apply(); };
-  map.on('zoom', () => { if ((map.getLayoutProperty(state.grid, 'visibility') === 'visible') !== use2d()) apply(); else legend(); });
+  map.on('zoom', () => { if ((map.getLayoutProperty('grid-' + state.grid, 'visibility') === 'visible') !== use2d()) apply(); else legend(); });
   map.on('click', e => {
     const hit = map.queryRenderedFeatures(e.point, { layers: ['labels', 'efua-hit'].filter(l => map.getLayoutProperty(l, 'visibility') !== 'none') })[0];
     select(hit ? byId.get(hit.properties.id) : null);
@@ -125,9 +120,9 @@ map.on('load', () => {
   map.on('mousemove', async e => {
     const my = ++token, tip = $('#tip');
     if (map.getZoom() < 6 || !use2d()) { tip.hidden = true; return; }
-    const [g, w] = await raster.at(e.lngLat.lng, e.lngLat.lat).catch(() => [0, 0]);
+    const [g, w, inside] = await raster.at(e.lngLat.lng, e.lngLat.lat).catch(() => [0, 0, false]);
     if (my !== token) return;
-    tip.hidden = !(g || w);
+    tip.hidden = !(g || w) || (state.grid === 'efua' && !inside);
     tip.innerHTML = `<b>1km 셀</b><span>GHS-POP ${nf(g)}</span><span>GHS-WUP ${nf(w)}</span>`;
     tip.style.transform = `translate(${Math.min(e.point.x + 14, innerWidth - 170)}px,${Math.min(e.point.y + 14, innerHeight - 90)}px)`;
   });

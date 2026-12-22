@@ -1,13 +1,13 @@
 import { PMTiles } from 'pmtiles';
-import { decode, seqColor, divColor } from './scale.js';
+import { decode, seqColor } from './scale.js';
 
-// density://{ghs|wup|diff}[+]/{z}/{x}/{y} (+는 eFUA 안만) : 회색조 밀도 타일을 받아 브라우저에서 색을 입힌다.
+// density://{ghs|wup|efua}/{z}/{x}/{y} (efua는 eFUA 안의 GHS-POP) : 회색조 밀도 타일을 받아 브라우저에서 색을 입힌다.
 const SEQ = Array.from({ length: 256 }, (_, v) => v === 0 ? null : seqColor(decode(v)));
 const VAL = Array.from({ length: 256 }, (_, v) => decode(v));
 
 export function rasterSource(base) {
-  const files = Object.fromEntries(['ghs', 'wup'].map(k => [k, new PMTiles(new URL(`${base}${k}_2025.pmtiles`, location.href).href)]));
-  files.efua = new PMTiles(new URL(`${base}efua_mask.pmtiles`, location.href).href);
+  const open = f => new PMTiles(new URL(base + f, location.href).href);
+  const files = { ghs: open('ghs_2025.pmtiles'), wup: open('wup_2025.pmtiles'), mask: open('efua_mask.pmtiles') };
   const cache = new Map();
   async function gray(key, z, x, y) {
     const r = await files[key].getZxy(z, x, y);
@@ -30,23 +30,23 @@ export function rasterSource(base) {
     return cache.get(id);
   }
   async function protocol({ url }) {
-    const [raw, z, x, y] = url.split('://')[1].split('/'), key = raw.replace('+', '');
-    const get = k => values(k, +z, +x, +y);
-    const [m, a, b] = await Promise.all([key === raw ? null : get('efua'), ...(key === 'diff' ? ['ghs', 'wup'] : [key]).map(get)]);
+    const [key, z, x, y] = url.split('://')[1].split('/'), get = k => values(k, +z, +x, +y);
+    const [a, m] = await Promise.all(key === 'efua' ? [get('ghs'), get('mask')] : [get(key)]);
     const img = new ImageData(256, 256), d = img.data;
     for (let i = 0; i < 65536; i++) {
       if (m && !m[i]) continue;
-      const col = b ? (a[i] || b[i] ? divColor(VAL[a[i]], VAL[b[i]]) : null) : SEQ[a[i]];
+      const col = SEQ[a[i]];
       if (col) { d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = 255; }
     }
     return { data: await createImageBitmap(img) };
   }
-  /** 좌표의 1km 셀 밀도 [GHS, WUP] */
+  /** 좌표의 1km 셀: [GHS 밀도, WUP 밀도, eFUA 안인지] */
   async function at(lng, lat) {
     const n = 128, s = Math.sin(lat * Math.PI / 180);
     const X = ((lng + 540) % 360) / 360 * n, Y = (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
     const x = Math.floor(X), y = Math.floor(Y), i = Math.floor((Y - y) * 256) * 256 + Math.floor((X - x) * 256);
-    return (await Promise.all(['ghs', 'wup'].map(k => values(k, 7, x, y)))).map(t => VAL[t[i]]);
+    const [g, w, m] = await Promise.all(['ghs', 'wup', 'mask'].map(k => values(k, 7, x, y)));
+    return [VAL[g[i]], VAL[w[i]], m[i] > 0];
   }
   return { protocol, at };
 }
