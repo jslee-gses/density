@@ -3,7 +3,6 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './style.css';
-import { feature, mesh } from 'topojson-client';
 import { ColumnLayer } from './columns.js';
 import { rasterSource } from './raster.js';
 import { css, cellFor } from './scale.js';
@@ -22,7 +21,7 @@ const state = {
 };
 
 const [meta, world, efua] = await Promise.all([
-  json(BASE + 'meta.json'), import('world-atlas/countries-50m.json').then(m => m.default), json(BASE + 'efua.json')]);
+  json(BASE + 'meta.json'), import('./basemap.json').then(m => m.default), json(BASE + 'efua.json')]);
 for (const c of efua) c.key = fold(c.name);
 const byId = new Map(efua.map(c => [c.id, c]));
 const raster = rasterSource(BASE);
@@ -38,8 +37,8 @@ const map = new maplibregl.Map({
     version: 8, projection: { type: 'globe' },
     sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, .7, 6, 0] },
     sources: {
-      land: { type: 'geojson', data: feature(world, world.objects.land) },
-      borders: { type: 'geojson', data: mesh(world, world.objects.countries, (a, b) => a !== b) },
+      land: { type: 'geojson', data: world.land },
+      borders: { type: 'geojson', data: world.borders },
       cities: { type: 'geojson', data: cities },
       efua: { type: 'geojson', data: BASE + 'efua.geojson', tolerance: .2 },
       ...Object.fromEntries(GRIDS.map(g => ['grid-' + g, { type: 'raster', tiles: [`density://${g}/{z}/{x}/{y}`], tileSize: 256, maxzoom: 7 }])),
@@ -63,6 +62,8 @@ map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bott
 map.on('error', e => console.error(e.error?.message ?? e));
 
 const columns = new ColumnLayer(meta, BASE);
+// 타일 값은 ±3% 근사라 유효숫자 두 자리만 보여준다.
+const approx = d => d < 1 ? '0' : `약 ${nf(+d.toPrecision(2))}`;
 const use2d = () => state.form === '2d' || map.getZoom() >= 6.5;
 
 function apply() {
@@ -123,7 +124,7 @@ map.on('load', () => {
     const [g, w, inside] = await raster.at(e.lngLat.lng, e.lngLat.lat).catch(() => [0, 0, false]);
     if (my !== token) return;
     tip.hidden = !(g || w) || (state.grid === 'efua' && !inside);
-    tip.innerHTML = `<b>1km 셀</b><span>GHS-POP ${nf(g)}</span><span>GHS-WUP ${nf(w)}</span>`;
+    tip.innerHTML = `<b>1km 셀</b><span>GHS-POP ${approx(g)}</span><span>GHS-WUP ${approx(w)}</span>`;
     tip.style.transform = `translate(${Math.min(e.point.x + 14, innerWidth - 170)}px,${Math.min(e.point.y + 14, innerHeight - 90)}px)`;
   });
   map.getCanvas().addEventListener('mouseleave', () => { token++; $('#tip').hidden = true; });
