@@ -6,7 +6,7 @@ import './style.css';
 import { ColumnLayer } from './columns.js';
 import { rasterSource } from './raster.js';
 import { css, cellFor } from './scale.js';
-import { METRICS, NOW, cityDots, fillColor, legendHTML, nationHTML, parseNations, rankHTML, trend } from './nation.js';
+import { METRICS, NOW, SERIES, cityDots, fillColor, legendHTML, nationHTML, parseNations, rankHTML, seriesOf, trend } from './nation.js';
 import { bindChart, lineChart } from './chart.js';
 import { BOUNDS, cityHTML, family, parse, search, searchIndex, nf, people } from './city.js';
 
@@ -16,12 +16,14 @@ const BASE = import.meta.env.BASE_URL + 'data/';
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
 const params = new URLSearchParams(location.search);
 const GRIDS = ['ghs', 'wup', 'efua'];
+const EXT = Array.from({ length: 16 }, (_, i) => 1975 + i * 5);      // 확장 타일의 연도
 const state = {
   // mask=efua는 이전 주소 형식
   grid: params.get('mask') === 'efua' ? 'efua' : GRIDS.includes(params.get('grid')) ? params.get('grid') : 'ghs',
   form: params.get('form') === '2d' ? '2d' : '3d',
   bounds: new Set((params.get('bounds') ?? 'efua').split(',').filter(b => b in BOUNDS)),
   city: null,
+  ext: EXT.includes(+params.get('ext')) ? +params.get('ext') : 0, extYear: +params.get('ext') || 1975, ctab: 'den',
   view: params.get('view') === 'nation' ? 'nation' : 'city',
   metric: params.get('metric') in METRICS ? params.get('metric') : 'share',
   nb: params.get('nb') in BOUNDS ? params.get('nb') : 'efua',
@@ -49,6 +51,7 @@ const map = new maplibregl.Map({
     sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, .7, 6, 0] },
     sources: {
       land: { type: 'geojson', data: world.land },
+      extent: { type: 'raster', tiles: [`density://extent0/{z}/{x}/{y}`], tileSize: 256, maxzoom: 7 },
       nations: { type: 'geojson', data: EMPTY, tolerance: .2 },
       dots: { type: 'geojson', data: EMPTY },
       borders: { type: 'geojson', data: world.borders },
@@ -60,6 +63,7 @@ const map = new maplibregl.Map({
       { id: 'sea', type: 'background', paint: { 'background-color': '#0c1a24' } },
       { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#1e2c36' } },
       ...GRIDS.map(g => ({ id: 'grid-' + g, type: 'raster', source: 'grid-' + g, layout: { visibility: 'none' }, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } })),
+      { id: 'extent', type: 'raster', source: 'extent', layout: { visibility: 'none' }, paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0, 'raster-opacity': .72 } },
       { id: 'nations', type: 'fill', source: 'nations', layout: { visibility: 'none' }, paint: { 'fill-color': '#2a333a' } },
       { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': '#5b6f7c', 'line-width': .7, 'line-opacity': .7 } },
       ...KEYS.map(b => ({ id: 'hit-' + b, type: 'fill', source: 'b-' + b, minzoom: 3, paint: { 'fill-opacity': 0 } })),
@@ -97,21 +101,26 @@ function loadBound(b) {
   map.getSource('b-' + b).setData(new URL(`${BASE}${b}.geojson`, location.href).href);
 }
 
-let kept = null;
+let kept = null, extShown = 0;
 function apply() {
   const nation = !isCity();
   $('#nationCtl').hidden = !nation; $('#cityCtl').hidden = nation;
   if (nation && !N) loadNations();
-  if (N && !N.years.includes(state.year)) state.year = NOW;
   if (state.metric === 'half') state.year = NOW;
+  if (N) {
+    const ys = N.years[seriesOf(state.nb)];
+    if (!ys.includes(state.year)) state.year = state.year > ys.at(-1) ? ys.at(-1) : NOW;
+  }
   const past = nation && state.year !== NOW;
-  // 과거 연도는 도시중심부·GHS-POP만 있으므로 잠시 바꾸고, 2025년으로 돌아오면 되돌린다.
-  if (past) { kept ??= [state.nb, state.ng]; state.nb = 'uc'; state.ng = 'ghs'; } else if (kept) { [state.nb, state.ng] = kept; kept = null; }
+  // eFUA는 2025년만 있고, 과거·미래는 경계마다 격자가 정해져 있다. 2025년으로 돌아오면 고른 값을 되돌린다.
+  if (past) { kept ??= [state.nb, state.ng]; if (state.nb === 'efua') state.nb = 'wup'; state.ng = SERIES[state.nb]; }
+  else if (kept) { [state.nb, state.ng] = kept; kept = null; }
   for (const n of ['nb', 'ng', 'metric']) for (const i of document.getElementsByName(n)) i.checked = i.value === state[n];
   $('#yearSet').disabled = state.metric === 'half' || !N; $('#ngSet').disabled = past;
   $('#yearOut').textContent = state.year;
-  if (N) $('#year').value = N.years.indexOf(state.year);
-  $('#yearNote').textContent = state.metric === 'half' ? '이 지표는 2025년만 있습니다.' : past ? 'GHSL 도시중심부와 GHS-POP으로만 볼 수 있습니다.' : '';
+  if (N) { const ys = N.years[seriesOf(state.nb)]; $('#year').max = ys.length - 1; $('#year').value = ys.indexOf(state.year); }
+  document.querySelector('[name=nb][value=efua]').disabled = past;
+  $('#yearNote').textContent = state.metric === 'half' ? '이 지표는 2025년만 있습니다.' : !past ? '' : state.nb === 'wup' ? '연도마다 새로 정한 WUP 도시 경계입니다.' : '2025년 도시중심부 경계를 고정한 값입니다.';
   columns.mode = state.grid === 'wup' ? 1 : 0;
   columns.visible = !nation && state.form === '3d';
   columns.masked = state.grid === 'efua';
@@ -126,12 +135,19 @@ function apply() {
     show('sel-' + b, !nation);
   }
   show('labels', !nation);
+  show('extent', !nation && !!state.ext);
   for (const l of ['nations', 'nation-sel', 'dots', 'dot-labels']) show(l, nation);
   if (nation && N) {
-    $('#nbSet').disabled = past || !METRICS[state.metric].cities;
+    $('#nbSet').disabled = !METRICS[state.metric].cities;
     map.setPaintProperty('nations', 'fill-color', fillColor(N.list, state.metric, state.nb, state.ng, state.year));
     map.setFilter('nation-sel', ['==', ['get', 'i'], state.nation?.i ?? -1]);
-    map.getSource('dots').setData(cityDots(sets, state.nation, state.nb, state.ng, state.year));
+    map.getSource('dots').setData(cityDots(sets, N, state.nation, state.nb, state.ng, state.year));
+  }
+  $('#ext').checked = !!state.ext; $('#extSet').hidden = !state.ext;
+  $('#extOut').textContent = state.ext ? `${state.ext}년` : '1975~2050년';
+  if (state.ext) {
+    state.extYear = state.ext; $('#extYear').value = EXT.indexOf(state.ext);
+    if (extShown !== state.ext) { extShown = state.ext; map.getSource('extent').setTiles([`density://extent${EXT.indexOf(state.ext)}/{z}/{x}/{y}`]); }
   }
   renderPanel();
   map.triggerRepaint();
@@ -139,6 +155,7 @@ function apply() {
   const u = new URL(location.href);
   u.searchParams.set('grid', state.grid); u.searchParams.set('form', state.form);
   u.searchParams.set('bounds', KEYS.filter(b => state.bounds.has(b)).join(','));
+  state.ext && !nation ? u.searchParams.set('ext', state.ext) : u.searchParams.delete('ext');
   u.searchParams.delete('mask');
   for (const k of ['view', 'metric', 'year', 'nb', 'ng']) nation ? u.searchParams.set(k, state[k]) : u.searchParams.delete(k);
   if (nation && state.nation) u.searchParams.set('nation', state.nation.a2); else if (N || !nation) u.searchParams.delete('nation');
@@ -149,8 +166,8 @@ async function loadNations() {
   if (loadNations.busy) return;
   loadNations.busy = true;
   try {
-    N = parseNations(...await Promise.all(['nations.json', 'history.json'].map(f => json(BASE + f))));
-    $('#year').max = N.years.length - 1;
+    const [doc, wup, uc] = await Promise.all(['nations.json', 'history_wup.json', 'history.json'].map(f => json(BASE + f)));
+    N = parseNations(doc, { wup, uc });
     map.getSource('nations').setData(new URL(BASE + 'countries.geojson', location.href).href);
     const a2 = params.get('nation');
     if (a2) state.nation = N.list.find(c => c.a2 === a2) ?? null;
@@ -188,7 +205,7 @@ function renderPanel() {
   P.innerHTML = c ? nationHTML(N, c, state.metric, state.nb, state.ng, state.year, cmp) : rankHTML(N, state.metric, state.nb, state.ng, state.year);
   P.scrollTop = kept;
   if (c) {
-    bindChart(P, trend(N, c, cmp, state.metric, state.year), state.metric === 'half' ? null : y => { state.year = y; apply(); });
+    bindChart(P, trend(N, c, cmp, state.metric, state.year, state.nb), state.metric === 'half' ? null : y => { state.year = y; apply(); });
     const q = P.querySelector('#cmp');
     if (q) q.onchange = () => { state.cmp = N.byI.get(+q.value) ?? null; renderPanel(); };
   }
@@ -207,15 +224,26 @@ function pickNation(c, fly) {
   }
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-let ucHist = null;
+let hist = null;
+const TABS = { den: ['총밀도', nf], pop: ['인구', people], area: ['면적', v => `${nf(v)}km²`] };
+/** 도시의 추세: 해마다 넓어지는 WUP 경계와 2025년에 고정한 도시중심부 경계 */
 async function cityTrend(c) {
-  const u = family(sets, c).uc, box = $('#ucTrend');
-  if (!u || !box) return;
-  try { ucHist ??= await json(BASE + 'uc_history.json'); } catch (e) { console.error(e); return; }
+  const f = family(sets, c), box = $('#cityTrend');
+  if (!box || !(f.wup || f.uc)) return;
+  try { hist ??= await Promise.all(['wup_history.json', 'uc_history.json'].map(x => json(BASE + x))); } catch (e) { console.error(e); return; }
   if (state.city !== c || !box.isConnected) return;
-  const opt = { years: ucHist.years, series: [{ name: '인구', color: '#8fd6c3', vals: ucHist.pop[sets.uc.indexOf(u)].map(v => v * ucHist.unit) }], fmt: people, at: ucHist.years.indexOf(NOW) };
-  box.innerHTML = `<h3>도시중심부 인구의 변화 <small>1975~2030년</small></h3>${lineChart(opt)}<p class="note">2025년 경계를 고정하고 센 값이며, 점선은 전망입니다.</p>`;
-  bindChart(box, opt);
+  const [W, U] = hist, wi = sets.wup.indexOf(f.wup), ui = sets.uc.indexOf(f.uc), k = state.ctab, years = f.wup ? W.years : U.years;
+  const pick = (p, a) => p === null || p === undefined ? null : k === 'pop' ? p : k === 'area' ? a : p / a;
+  const series = [];
+  if (f.wup) series.push({ name: 'WUP 도시', color: COLOR.wup, vals: years.map((_, i) => pick(W.pop[wi][i] === null ? null : W.pop[wi][i] * W.unit, W.area[wi][i])) });
+  if (f.uc && !(k === 'area' && f.wup)) series.push({ name: '고정 경계', color: COLOR.uc, vals: years.map(y => { const i = U.years.indexOf(y); return i < 0 ? null : pick(U.pop[ui][i] * U.unit, f.uc.area); }) });
+  const opt = { years, series, fmt: TABS[k][1], at: years.indexOf(state.ext || NOW), last: years.indexOf(2020) };
+  const born = f.wup && years.find((_, i) => W.pop[wi][i] !== null);
+  box.innerHTML = `<h3>도시의 변화 <small>${years[0]}~${years.at(-1)}년</small></h3>
+  <div class="tabs">${Object.entries(TABS).map(([t, [n]]) => `<button data-t="${t}" aria-pressed="${t === k}">${n}</button>`).join('')}</div>${lineChart(opt)}
+  <p class="note">${f.wup ? 'WUP 도시는 연도마다 경계를 새로 정한 UN 값입니다.' : ''}${f.uc ? ' 고정 경계는 2025년 도시중심부 경계로 모든 연도를 센 값입니다.' : ''} 점선은 전망입니다.${born > 1975 ? ` 이 도시는 ${born}년부터 WUP 도시로 잡힙니다.` : ''}</p>`;
+  bindChart(box, opt, f.wup && (y => { state.ext = y; apply(); }));
+  for (const b of box.querySelectorAll('[data-t]')) b.onclick = () => { state.ctab = b.dataset.t; cityTrend(c); };
 }
 function renderCity() {
   $('#city').innerHTML = cityHTML(sets, state.city, state.grid);
@@ -241,7 +269,7 @@ map.on('load', () => {
   map.addLayer(columns, 'hit-efua');
   for (const [name, key] of [['grid', 'grid'], ['form', 'form'], ['view', 'view'], ['metric', 'metric'], ['nb', 'nb'], ['ng', 'ng']]) for (const i of document.getElementsByName(name)) {
     i.checked = i.value === state[key];
-    i.onchange = () => { state[key] = i.value; apply(); };
+    i.onchange = () => { state[key] = i.value; if (kept && key === 'nb') kept[0] = i.value; apply(); };
   }
   for (const i of document.getElementsByName('bound')) {
     i.checked = state.bounds.has(i.value);
@@ -261,16 +289,24 @@ map.on('load', () => {
     select(hits.sort((a, b) => a.area - b.area)[0] ?? null);
   });
   const place = (tip, p) => { tip.style.transform = `translate(${Math.min(p.x + 14, innerWidth - 170)}px,${Math.min(p.y + 14, innerHeight - 90)}px)`; };
-  let timer = null;
-  const stop = () => { clearInterval(timer); timer = null; $('#play').textContent = '▶'; $('#play').setAttribute('aria-label', '연도 재생'); };
-  const go = i => { state.year = N.years[i]; apply(); };
-  $('#year').oninput = e => { stop(); go(+e.target.value); };
-  $('#play').onclick = () => {
-    if (timer) return stop();
-    if (N.years.indexOf(state.year) === N.years.length - 1 || state.year === NOW) go(0);
-    $('#play').textContent = '❚❚'; $('#play').setAttribute('aria-label', '일시정지');
-    timer = setInterval(() => { const i = N.years.indexOf(state.year) + 1; if (i >= N.years.length || isCity() || state.metric === 'half') return stop(); go(i); if (i === N.years.length - 1) stop(); }, 900);
-  };
+  /** 슬라이더와 재생 단추를 묶는다. get/set은 연도 순번을 다룬다. */
+  function player(btn, range, { count, get, set, alive, restart, label }) {
+    let timer = null;
+    const stop = () => { clearInterval(timer); timer = null; $(btn).textContent = '▶'; $(btn).setAttribute('aria-label', label); };
+    $(range).oninput = e => { stop(); set(+e.target.value); };
+    $(btn).onclick = () => {
+      if (timer) return stop();
+      if (get() >= count() - 1 || restart()) set(0);
+      $(btn).textContent = '❚❚'; $(btn).setAttribute('aria-label', '일시정지');
+      timer = setInterval(() => { const i = get() + 1; if (i >= count() || !alive()) return stop(); set(i); if (i === count() - 1) stop(); }, 900);
+    };
+  }
+  const ys = () => N.years[seriesOf(state.nb)];
+  player('#play', '#year', { label: '연도 재생', count: () => ys().length, get: () => ys().indexOf(state.year), set: i => { state.year = ys()[i]; apply(); },
+    alive: () => !isCity() && state.metric !== 'half', restart: () => state.year === NOW });
+  player('#extPlay', '#extYear', { label: '확장 과정 재생', count: () => EXT.length, get: () => EXT.indexOf(state.ext), set: i => { state.ext = EXT[i]; apply(); },
+    alive: () => isCity() && !!state.ext, restart: () => false });
+  $('#ext').onchange = e => { state.ext = e.target.checked ? state.extYear : 0; if (state.ext && map.getZoom() < 6) state.form = '2d'; for (const i of document.getElementsByName('form')) i.checked = i.value === state.form; apply(); };
   let token = 0;
   map.on('mousemove', async e => {
     const my = ++token, tip = $('#tip');

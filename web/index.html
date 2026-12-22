@@ -62,6 +62,11 @@
     <label class="check"><input type="checkbox" name="bound" value="efua"><i class="k efua"></i> eFUA <small>2015년</small></label>
     <label class="check"><input type="checkbox" name="bound" value="wup"><i class="k wup"></i> WUP 도시 <small>2025년</small></label>
     <label class="check"><input type="checkbox" name="bound" value="uc"><i class="k uc"></i> GHSL 도시중심부 <small>2025년</small></label>
+    <label class="check"><input type="checkbox" id="ext"> WUP 도시의 확장 <small id="extOut">1975~2050년</small></label>
+    <div id="extSet" hidden>
+      <div class="year"><button id="extPlay" aria-label="확장 과정 재생">▶</button><input id="extYear" type="range" min="0" max="15" step="1" aria-label="도시 범위 연도"></div>
+      <p class="hint"><i class="sw a"></i>1975년부터 도시 <i class="sw b"></i>그 뒤 추가</p>
+    </div>
   </fieldset>
   <div class="search">
     <input id="q" type="search" placeholder="도시 검색 (영문)" aria-label="도시 검색" autocomplete="off">
@@ -118,9 +123,9 @@
     <h3>WUP 도시 <small>도시 경계, GHS-WUP-MTUC R2025A</small></h3>
     <dl>
       <dt>만드는 방법</dt><dd>GHS-WUP-POP 격자에서 인구밀도 1,500명/km² 이상인 셀이 이어지고 합계가 5만 명을 넘는 곳을 묶습니다. UN과 EU 등이 함께 정한 도시화 정도(Degree of Urbanisation) 기준입니다.</dd>
-      <dt>범위</dt><dd>1975~2100년 5년 간격. 이 화면은 2025년 경계 12,140개를 씁니다.</dd>
+      <dt>범위</dt><dd>1975~2100년 5년 간격. 이 화면은 2025년 경계 12,140개와 1975~2050년의 도시 범위를 씁니다.</dd>
       <dt>특성</dt><dd>UN 세계도시화전망 2025의 도시 단위입니다. 통근권을 포함하지 않으므로 eFUA보다 좁은 것이 보통입니다.</dd>
-      <dt>도시 이름</dt><dd>경계 파일에 이름이 없어 겹치는 도시중심부나 eFUA의 이름을 빌려 표시했습니다. 겹치는 곳이 없는 570개는 이름 없이 표시합니다.</dd>
+      <dt>이름과 연도별 값</dt><dd>UN 인구국이 공개한 WUP 2025 도시 자료의 공식 이름과 연중앙 인구·면적입니다. 경계 자료와 도시 번호가 같아 그대로 연결했습니다. 2025년 이후는 전망입니다.</dd>
       <dt>출처</dt><dd>Schiavina et al. (2025). <a href="https://human-settlement.emergency.copernicus.eu/ghs_wup_mtuc_r2025a.php" target="_blank" rel="noopener">GHSL 자료 페이지</a></dd>
     </dl>
   </section>
@@ -140,7 +145,9 @@
       <dt>1·2위 배율</dt><dd>1위 도시 인구 ÷ 2위 도시 인구</dd>
       <dt>HHI</dt><dd>각 도시가 그 나라 도시 인구 합계에서 차지하는 비중의 제곱합</dd>
       <dt>인구 절반이 사는 땅</dt><dd>밀도가 높은 1km 셀부터 더해 인구 절반이 되는 셀 수 ÷ 육지 셀 수. 도시 경계를 쓰지 않습니다. 사막처럼 사람이 살 수 없는 땅이 넓은 나라는 작게 나옵니다.</dd>
-      <dt>1975~2030년</dt><dd>GHS-UCDB에 실린 연도별 인구를 썼습니다. <b>2025년 도시중심부 경계를 과거에도 그대로 적용</b>한 값이라, 도시가 넓어진 효과가 아니라 같은 땅의 인구 변화를 보여줍니다. 전국 인구는 UN 세계인구전망 2022입니다. 2025년과 2030년은 전망이고, 오래된 연도일수록 추정의 불확실성이 큽니다.</dd>
+      <dt>연도별 값: WUP</dt><dd>1975~2050년. <b>연도마다 도시 경계를 새로 정한</b> UN WUP 2025 값이라 도시가 넓어진 효과가 들어 있습니다. 전국 인구는 UN 세계인구전망 2024입니다.</dd>
+      <dt>연도별 값: 도시중심부</dt><dd>1975~2030년. <b>2025년 경계를 과거에도 그대로 적용</b>한 값이라 같은 땅의 인구 변화를 보여줍니다. 전국 인구는 UN 세계인구전망 2022입니다.</dd>
+      <dt>전망과 불확실성</dt><dd>2025년부터는 전망입니다. 오래된 연도와 먼 미래일수록 불확실성이 큽니다.</dd>
       <dt>국가 구분</dt><dd>Natural Earth 국경으로 1km 셀마다 국가를 정했습니다. 국경을 넘는 도시는 나누어 셌고, 해외 영토는 본국에 포함된 경우가 있습니다.</dd>
     </dl>
   </section>
@@ -155,7 +162,7 @@
       <li>국경은 Natural Earth 자료이며 영유권에 대한 견해가 아닙니다.</li>
     </ul>
   </section>
-  <p class="src">인구·경계 자료 © European Union, JRC (GHSL). 국가 인구 © United Nations, DESA, Population Division, WPP 2022 (CC BY 3.0 IGO). 원본을 합산하고 변환해 표시했습니다. 지도 라이브러리 MapLibre.</p>
+  <p class="src">인구·경계 자료 © European Union, JRC (GHSL). 국가 인구 © United Nations, DESA, Population Division, WPP 2022·2024, WUP 2025 (CC BY 3.0 IGO). 원본을 합산하고 변환해 표시했습니다. 지도 라이브러리 MapLibre.</p>
 </dialog>
 </body>
 </html>

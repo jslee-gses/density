@@ -1,4 +1,4 @@
-"""전체 산출물 생성: python pipeline/build.py --pop A.tif --wup B.tif --fua C.gpkg --wupcity D.shp --uc E.gpkg --out web/public/data
+"""전체 산출물 생성: python pipeline/build.py --pop A.tif --wup B.tif --fua C.gpkg --wupcity D.shp --wupdb F.csv.gz --uc E.gpkg --out web/public/data
 
 --only-boundaries를 붙이면 격자 타일은 그대로 두고 도시 경계와 국가 집중도만 다시 만든다.
 countries.geojson은 web에서 npm run basemap으로 먼저 만든다.
@@ -11,6 +11,7 @@ import boundaries
 import columns
 import nations
 import tiles
+import wup_history
 from grid import load
 
 SIZES = (50, 25, 10)
@@ -18,7 +19,7 @@ SIZES = (50, 25, 10)
 
 def main():
     ap = argparse.ArgumentParser()
-    for k in ("pop", "wup", "fua", "wupcity", "uc", "out"):
+    for k in ("pop", "wup", "fua", "wupcity", "wupdb", "uc", "out"):
         ap.add_argument("--" + k, required=True)
     ap.add_argument("--only-boundaries", action="store_true")
     a = ap.parse_args()
@@ -28,7 +29,7 @@ def main():
     g2, l2, tp2, t2 = load(a.wup)
     if (left, top, g1.shape) != (l2, tp2, g2.shape):
         raise ValueError("두 격자의 범위가 다릅니다")
-    cells, titles = boundaries.build({"efua": list(boundaries.read_efua(a.fua)), "wup": list(boundaries.read_wup(a.wupcity)),
+    cells, titles = boundaries.build({"efua": list(boundaries.read_efua(a.fua)), "wup": list(boundaries.read_wup(a.wupcity, wup_history.names(a.wupdb))),
                       "uc": list(boundaries.read_uc(a.uc))}, [g1, g2], left, top, out)
     if a.only_boundaries:
         del g1, g2

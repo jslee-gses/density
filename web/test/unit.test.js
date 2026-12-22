@@ -2,7 +2,7 @@ import test from 'node:test';
 import { METRICS, ranking, parseNations, trend } from '../src/nation.js';
 import assert from 'node:assert/strict';
 import { decode, cellFor, DMAX } from '../src/scale.js';
-import { parse, family, searchIndex, search, people } from '../src/city.js';
+import { shortName, parse, family, searchIndex, search, people } from '../src/city.js';
 test('복원 양 끝값', () => { assert.equal(decode(0), 0); assert.equal(decode(1), 1); assert.ok(Math.abs(decode(255) - DMAX) < 1); });
 test('확대 단계별 셀', () => assert.deepEqual([1, 3, 6].map(cellFor), [50, 25, 10]));
 const F = ['id', 'name', 'country', 'area', 'pop_ghs', 'pop_wup', 'pwd_ghs', 'pwd_wup', 'lon', 'lat'];
@@ -30,10 +30,12 @@ test('국가 순위: 소국과 값 없는 나라는 빠지고, 땅 비율은 작
   assert.equal(parseNations({ countries: [nat(1, 'KR', 1, [])], names: {} }).list[0].ko, '대한민국');
 });
 test('과거 연도는 시계열을 쓰고, 땅 비율은 2025년만 있다', () => {
-  const N = parseNations({ countries: [nat(1, 'KR', 5e7, [2.5e7, 5e6])], names: { uc: {} } }, { years: [1975, 2025], names: { 0: 'Seoul' }, countries: { 1: { pop: [4e7, 5e7], y: [{ n: 2, hhi: .3, top: [[0, 1e7], [1, 2.5e6]] }, { n: 2, hhi: .3, top: [[0, 2e7]] }] } } });
+  const N = parseNations({ countries: [nat(1, 'KR', 5e7, [2.5e7, 5e6])], names: { uc: {} } }, { uc: { years: [1975, 2025], names: { 0: 'Seoul' }, countries: { 1: { pop: [4e7, 5e7], y: [{ n: 2, hhi: .3, top: [[0, 1e7], [1, 2.5e6]] }, { n: 2, hhi: .3, top: [[0, 2e7]] }] } } } });
   const c = N.list[0];
   assert.equal(METRICS.share.get(c, 'uc', 'ghs', 1975), .25); assert.equal(METRICS.ratio.get(c, 'uc', 'ghs', 1975), 4);
   assert.equal(METRICS.share.get(c, 'efua', 'ghs'), .5); assert.equal(METRICS.half.get(c, 'uc', 'ghs', 1975), null);
-  assert.deepEqual(trend(N, c, null, 'half', 2025).series[0].vals, [.25, .5]);
+  assert.deepEqual(trend(N, c, null, 'half', 2025, 'uc').series[0].vals, [.25, .4]);
+  assert.equal(METRICS.share.get(c, 'wup', 'wup', 1975), null);
 });
+test('짧은 이름', () => assert.deepEqual(['Osaka [Kyoto]', 'Tōkyō (Tokyo)', 'Kyiv (Kiev)', 'Seoul'].map(shortName), ['Osaka', 'Tokyo', 'Kyiv', 'Seoul']));
 test('인구 표기', () => { assert.equal(people(8191988536), '81.92억'); assert.equal(people(25400315), '2,540만'); });

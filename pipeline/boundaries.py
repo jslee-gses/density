@@ -36,12 +36,14 @@ def read_uc(path, layer="GHSL_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"):
                    "geom": shape(f["geometry"])}
 
 
-def read_wup(path, year=2025):
-    """시계열 경계에서 한 해만 읽는다. 이 배포물에는 도시 이름이 없다."""
+def read_wup(path, names, year=2025):
+    """시계열 경계에서 한 해만 읽는다. 이 배포물에는 이름이 없어 UN WUP 2025의 {도시 번호: (이름, 국가)}를 붙인다."""
     with fiona.open(path) as src:
         for f in src:
             if f["properties"]["Year"] == year:
-                yield {"id": int(f["properties"]["ID_UC_G0"]), "name": "", "country": "", "alias": "", "geom": shape(f["geometry"])}
+                i = int(f["properties"]["ID_UC_G0"])
+                name, loc = names.get(i, ("", ""))
+                yield {"id": i, "name": name, "country": "", "loc": loc, "alias": "", "geom": shape(f["geometry"])}
 
 
 def cells_in(geom, left, top, ncols):
@@ -111,11 +113,12 @@ def build(sources: dict, grids, left, top, out):
             json.dump({"type": "FeatureCollection", "features": feats}, f, separators=(",", ":"))
         print(key, len(feats), flush=True)
     links = {(a, b): link(cells[a], cells[b], grids[0]) for a in KEYS for b in KEYS if a != b}
-    for i, q in enumerate(sources["wup"]):         # 이름은 겹치는 도시중심부, 없으면 eFUA에서 빌린다
+    for i, q in enumerate(sources["wup"]):         # 국가 표기는 다른 경계와 맞추고, UN에 없는 도시만 이름을 빌린다
         for other in ("uc", "efua"):
             j = links["wup", other][0][i]
-            if j >= 0 and not q["name"]:
-                q["name"], q["country"] = sources[other][j]["name"], sources[other][j]["country"]
+            if j >= 0:
+                q["name"], q["country"] = q["name"] or sources[other][j]["name"], q["country"] or sources[other][j]["country"]
+        q["country"] = q["country"] or q["loc"]
     doc = {}
     for a in KEYS:
         others = [b for b in KEYS if b != a]

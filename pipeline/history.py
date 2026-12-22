@@ -31,12 +31,12 @@ def uc_series(gpkg, ids):
     return out
 
 
-def wpp_growth(folder):
+def wpp_growth(folder, years=YEARS):
     """{국가 숫자 코드: 2025년을 1로 둔 연도별 인구 배율}"""
     est = pyreadr.read_r(str(Path(folder) / "popAge1dt.rda"))["popAge1dt"].groupby(["country_code", "year"], observed=True)["pop"].sum()
-    prj = pyreadr.read_r(str(Path(folder) / "popproj1dt.rda"))["popproj1dt"].set_index(["country_code", "year"])["pop"]
+    prj = pyreadr.read_r(str(Path(folder) / "popproj1dt.rda"))["popproj1dt"].set_index(["country_code", "year"])[["popM", "popF"]].sum(axis=1)   # 중위 전망
     dec = pd.concat([est, prj[~prj.index.isin(est.index)]]).unstack("year")
-    mid = pd.DataFrame({y: (dec[y - 1] + dec[y]) / 2 for y in YEARS})
+    mid = pd.DataFrame({y: (dec[y - 1] + dec[y]) / 2 for y in years})
     return {int(k): (r / r[2025]).to_numpy() for k, r in mid.iterrows()}
 
 

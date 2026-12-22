@@ -1,5 +1,5 @@
 // 국가 집중도: 지표 정의, 순위, 패널
-import { BOUNDS, nf, people } from './city.js';
+import { BOUNDS, nf, people, shortName } from './city.js';
 import { css, rampColor } from './scale.js';
 import { lineChart } from './chart.js';
 
@@ -11,11 +11,14 @@ const log = (v, a, b) => Math.log(v / a) / Math.log(b / a);
 
 export const NOW = 2025;
 const NONE = { n: 0, hhi: 0, top: [] };
-/** 국가의 도시 체계와 전국 인구. 2025년이 아니면 도시중심부·GHS-POP 시계열(c.h)을 쓴다. */
+/** 시계열이 있는 경계와 그 격자. eFUA는 2025년만 있다. */
+export const SERIES = { wup: 'wup', uc: 'ghs' };
+export const seriesOf = b => b === 'uc' ? 'uc' : 'wup';
+/** 국가의 도시 체계와 전국 인구. 2025년이 아니면 경계별 시계열(c.h)을 쓴다. */
 export function system(c, b, g, y = NOW) {
   if (y === NOW) return { ...c.b[b][g], pop: c.pop[g] };
-  const j = c.h ? c.h.years.indexOf(y) : -1;
-  return j < 0 ? { ...NONE, pop: null } : { ...c.h.y[j], pop: c.h.pop[j] };
+  const h = c.h?.[b], j = h ? h.years.indexOf(y) : -1;
+  return j < 0 ? { ...NONE, pop: null } : { ...h.y[j], pop: h.pop[j] };
 }
 
 /** get: 값(없으면 null), t: 색 위치 0~1(1이 더 집중), fmt: 표기 */
@@ -35,14 +38,15 @@ export const METRICS = {
 };
 
 const region = new Intl.DisplayNames(['ko'], { type: 'region' });
-export function parseNations(doc, hist) {
+/** hist: {wup: history_wup.json, uc: history.json} */
+export function parseNations(doc, hist = {}) {
   for (const c of doc.countries) {
     c.ko = c.a2 ? region.of(c.a2) : c.name;
-    const h = hist?.countries[c.i];
-    if (h) c.h = { ...h, years: hist.years };
+    c.h = {};
+    for (const b in hist) { const h = hist[b].countries[c.i]; if (h) c.h[b] = { ...h, years: hist[b].years }; }
   }
-  Object.assign(doc.names.uc ??= {}, hist?.names);
-  return { list: doc.countries, names: doc.names, years: hist?.years ?? [NOW], byI: new Map(doc.countries.map(c => [c.i, c])) };
+  for (const b in hist) Object.assign(doc.names[b] ??= {}, hist[b].names);
+  return { list: doc.countries, names: doc.names, extra: hist.wup?.extra ?? {}, years: Object.fromEntries(Object.entries(hist).map(([b, h]) => [b, h.years])), byI: new Map(doc.countries.map(c => [c.i, c])) };
 }
 /** 집중된 순서. 인구 100만 명 이상이고 값이 있는 국가만 */
 export function ranking(list, m, b, g, y = NOW) {
@@ -67,26 +71,27 @@ export function rankHTML(N, m, b, g, y) {
   <p class="note">${M.note} 2025년 인구 100만 명 이상${M.cities > 1 ? '이고 도시가 둘 이상인' : '인'} ${r.length}개 국가·지역의 순위입니다.</p>`;
 }
 const COLORS = ['#8fd6c3', '#ff8f3d'];
-/** 선택한 국가와 비교 국가의 추세 (도시중심부, GHS-POP) */
-export function trend(N, c, cmp, m, y) {
+/** 선택한 국가와 비교 국가의 추세. eFUA를 고르면 WUP 도시로 그린다. */
+export function trend(N, c, cmp, m, y, b) {
+  const s = seriesOf(b), years = N.years[s];
   const k = m === 'half' ? 'share' : m, M = METRICS[k];
-  const series = [c, cmp].filter(x => x?.h).map((x, i) => ({ name: x.ko, color: COLORS[i], vals: N.years.map(q => M.get(x, 'uc', 'ghs', q)) }));
-  return { k, years: N.years, series, fmt: M.fmt, at: N.years.indexOf(y) };
+  const series = [c, cmp].filter(x => x?.h[s]).map((x, i) => ({ name: x.ko, color: COLORS[i], vals: years.map(q => { const h = x.h[s], j = h.years.indexOf(q); return M.get({ b: { [s]: { h: h.y[j] } }, pop: { h: h.pop[j] } }, s, 'h'); }) }));
+  return { k, years, series, fmt: M.fmt, at: years.indexOf(y), last: years.indexOf(2020) };
 }
 const short = { share: '1위 도시 비중', ratio: '1·2위 배율', hhi: 'HHI' };
 export function nationHTML(N, c, m, b, g, y, cmp) {
-  const cols = y === NOW ? KEYS : ['uc'], s = system(c, b, g, y), max = s.top[0]?.[1], h = c.half[g];
+  const cols = y === NOW ? KEYS : [b], s = system(c, b, g, y), max = s.top[0]?.[1], h = c.half[g];
   const cur = x => cols.length > 1 && x === b ? 'cur' : '';
   const place = (k, x) => { const i = ranking(N.list, k, x, g, y).findIndex(r => r.c === c); return i < 0 ? '' : `${i + 1}위`; };
   const cell = (k, x) => { const v = METRICS[k].get(c, x, g, y); return v === null ? '–' : `${METRICS[k].fmt(v)}<small>${place(k, x)}</small>`; };
   const row = k => `<tr class="${k === m ? 'key' : ''}"><th>${short[k]}</th>${cols.map(x => `<td class="${cur(x)}">${cell(k, x)}</td>`).join('')}</tr>`;
-  const name = (x, i) => esc((N.names[x][i] || '이름 없는 도시').replace(/ \[.*/, ''));
+  const name = (x, i) => esc(shortName(N.names[x][i] || '이름 없는 도시'));
   const first = x => { const t = system(c, x, g, y).top[0]; return t ? name(x, t[0]) : '–'; };
-  const T = trend(N, c, cmp, m, y);
-  const opts = N.list.filter(x => x.h && x !== c && x.pop.ghs >= MIN_POP).sort((p, q) => p.ko.localeCompare(q.ko, 'ko'));
+  const T = trend(N, c, cmp, m, y, b);
+  const opts = N.list.filter(x => x.h[seriesOf(b)] && x !== c && x.pop.ghs >= MIN_POP).sort((p, q) => p.ko.localeCompare(q.ko, 'ko'));
   return `<button class="x" aria-label="닫기">×</button><h2>${esc(c.ko)}</h2>
   <p class="sub">${y}년 인구 ${s.pop ? people(s.pop) : '–'} · <button class="link" id="toRank">순위 보기</button></p>
-  ${T.series.length ? `<h3>${short[T.k]}의 변화 <small>도시중심부</small></h3>
+  ${T.series.length ? `<h3>${short[T.k]}의 변화 <small>${BOUNDS[seriesOf(b)]}</small></h3>
   <div id="trend">${lineChart(T)}</div>
   <label class="cmp">비교 <select id="cmp"><option value="">없음</option>${opts.map(x => `<option value="${x.i}"${x === cmp ? ' selected' : ''}>${esc(x.ko)}</option>`).join('')}</select></label>` : ''}
   <h3>${y === NOW ? '세 경계로 본 집중도' : '집중도'} <small>${y}년</small></h3>
@@ -97,8 +102,10 @@ export function nationHTML(N, c, m, b, g, y, cmp) {
   ${y === NOW ? `<p class="half">인구 절반이 국토의 <b>${h ? METRICS.half.fmt(h) : '–'}</b>에 삽니다. ${h && place('half', b) ? `(${place('half', b)})` : ''}</p>` : ''}
   <h3>큰 도시 <small>${BOUNDS[b]}, ${y}년</small></h3>
   ${max ? `<ol class="bars">${s.top.slice(0, 6).map(([i, v]) => `<li><span>${name(b, i)}</span><i style="width:${v / max * 100}%"></i><em>${people(v)}</em></li>`).join('')}</ol>` : '<p class="note">이 경계로 잡히는 도시가 없습니다.</p>'}
-  <p class="note">국경을 넘는 도시는 이 나라에 속한 부분만 셌습니다. 순위는 2025년 인구 100만 명 이상 국가·지역 기준입니다.${T.series.length ? ' 추세는 2025년 도시중심부 경계를 고정하고 계산했으며, 점선은 전망입니다.' : ''}</p>`;
+  <p class="note">국경을 넘는 도시는 이 나라에 속한 부분만 셌습니다. 순위는 2025년 인구 100만 명 이상 국가·지역 기준입니다.${T.series.length ? ` ${b === 'uc' ? '추세는 2025년 도시중심부 경계를 고정하고 계산했습니다.' : '추세는 연도마다 새로 정한 WUP 도시 경계로 계산했습니다.'} 점선은 전망입니다.` : ''}</p>`;
 }
 /** 선택한 국가의 도시를 원으로 표시할 점 자료 */
-export const cityDots = (sets, c, b, g, y) => ({ type: 'FeatureCollection', features: c ? system(c, b, g, y).top.map(([i, v]) => ({
-  type: 'Feature', properties: { pop: v, name: (sets[b][i].title).replace(/ \[.*/, '') }, geometry: { type: 'Point', coordinates: [sets[b][i].lon, sets[b][i].lat] } })) : [] });
+export const cityDots = (sets, N, c, b, g, y) => ({ type: 'FeatureCollection', features: c ? system(c, b, g, y).top.map(([i, v]) => {
+  const q = sets[b][i] ?? { title: N.extra[i][0], lon: N.extra[i][1], lat: N.extra[i][2] };   // 2025년에 없는 도시
+  return { type: 'Feature', properties: { pop: v, name: shortName(q.title) }, geometry: { type: 'Point', coordinates: [q.lon, q.lat] } };
+}) : [] });

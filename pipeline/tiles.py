@@ -55,6 +55,25 @@ def build_mask(mask: np.ndarray, left: float, top: float, path: str, name: str) 
     return _write(tiles, path, {"name": name, "encoding": "mask"})
 
 
+def build_bits(bits: np.ndarray, left: float, top: float, path: str, name: str) -> int:
+    """16비트 격자를 최근린 표본으로 타일화한다. PNG의 R에 아래 8비트, G에 위 8비트를 넣는다."""
+    tiles: dict[int, bytes] = {}
+    for z in range(MAXZ + 1):
+        n = 2 ** z * 256
+        lon = (np.arange(n) + 0.5) / n * 360 - 180
+        y, kx = lat_to_moll(np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (np.arange(n) + 0.5) / n)))))
+        ri = np.clip(np.floor((top - y) / 1000).astype("i8"), 0, bits.shape[0] - 1)
+        for ty in range(2 ** z):
+            strip = np.stack([bits[ri[j]].take(np.floor((lon * kx[j] - left) / 1000).astype("i8"), mode="clip")
+                              for j in range(ty * 256, ty * 256 + 256)])
+            for tx in np.flatnonzero(strip.any(0).reshape(-1, 256).any(1)):
+                t = strip[:, tx * 256:(tx + 1) * 256]
+                bgr = np.dstack([np.zeros_like(t), t >> 8, t & 255]).astype("u1")
+                ok, buf = cv2.imencode(".png", bgr, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+                tiles[zxy_to_tileid(z, int(tx), ty)] = buf.tobytes()
+    return _write(tiles, path, {"name": name, "encoding": "bits16"})
+
+
 def build(grid: np.ndarray, left: float, top: float, path: str, name: str) -> int:
     n = 2 ** MAXZ * 256
     lon = (np.arange(n) + 0.5) / n * 360 - 180

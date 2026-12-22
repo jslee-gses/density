@@ -71,3 +71,24 @@ def test_history_counts_only_cities_of_that_year():
     s = history.systems(np.array([30_000, 200_000, 100_000.0]), np.array([7, 8, 9]))
     assert s["n"] == 2 and s["top"] == [[8, 200000], [9, 100000]] and s["hhi"] == 0.5556
     assert history.systems(np.array([10_000, 20_000.0]), np.array([1, 2]))["top"] == [[2, 20000]]
+
+
+def test_extent_bits_and_tile_roundtrip(tmp_path):
+    import cv2, fiona, wup_history
+    from pmtiles.reader import MmapSource, Reader
+    x, y = P.transform(127.0, 37.5)
+    x, y = np.floor(x / 1000) * 1000, np.floor(y / 1000) * 1000
+    p = str(tmp_path / "a.gpkg")
+    with fiona.open(p, "w", driver="GPKG", crs="ESRI:54009", schema={"geometry": "Polygon", "properties": {"Year": "int"}}) as f:
+        for yr, r in ((1975, 20000), (2050, 60000)):
+            f.write({"type": "Feature", "geometry": box(x - r, y - r, x + r, y + r).__geo_interface__, "properties": {"Year": yr}})
+    b = wup_history.extent_bits(p)
+    assert np.count_nonzero(b & 1) == 1600 and np.count_nonzero(b & 0x8000) == 14400
+    out = str(tmp_path / "t.pmtiles")
+    tiles.build_bits(b, wup_history.LEFT, wup_history.TOP, out, "t")
+    n = 2 ** 7
+    X, Y = (127 + 180) / 360 * n, (0.5 - np.log(np.tan(np.pi / 4 + np.radians(37.5) / 2)) / (2 * np.pi)) * n
+    with open(out, "rb") as f:
+        t = cv2.imdecode(np.frombuffer(Reader(MmapSource(f)).get(7, int(X), int(Y)), "u1"), cv2.IMREAD_COLOR)
+    v = t[int(Y % 1 * 256), int(X % 1 * 256)]
+    assert int(v[2]) | int(v[1]) << 8 == 0x8001

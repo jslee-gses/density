@@ -5,7 +5,10 @@ export const nf = n => Math.round(n).toLocaleString('ko-KR');
 export const people = n => n >= 1e8 ? `${(n / 1e8).toFixed(2)}억` : n >= 1e4 ? `${nf(n / 1e4)}만` : nf(n);
 const pct = (a, b) => { const v = (b / a - 1) * 100; return `${v >= .05 ? '+' : v <= -.05 ? '−' : ''}${Math.abs(v).toFixed(1)}%`; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** 표시용 짧은 이름: 'Osaka [Kyoto]' → 'Osaka', 'Tōkyō (Tokyo)' → 'Tokyo' */
+const NATIVE = ['Kyiv (Kiev)', 'Helsinki (Helsingfors)', "Aden ('Adan)", 'Halle (Saale)', 'Kempten (Allgäu)', '402 Sul (ACSU-SE 40)'];              // 앞의 이름이 널리 쓰이는 경우
+export const shortName = s => NATIVE.includes(s) ? s.replace(/ \(.*/, '') : s.replace(/ \[.*/, '').replace(/^.* \(([^)]+)\)$/, '$1');
+export const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f'’‘ʻʼ`]/g, '').toLowerCase();
 
 /** cities.json(열 이름 + 행 배열) -> {efua:[], wup:[], uc:[]}. 각 도시의 b, link(순번), n(포함 수)을 채운다. */
 export function parse(doc) {
@@ -15,7 +18,7 @@ export function parse(doc) {
     sets[b] = rows.map(r => {
       const o = Object.fromEntries(fields.map((f, i) => [f, r[i]])), c = { b, link: {}, n: {} };
       for (const f of fields) if (KEYS.includes(f)) c.link[f] = o[f]; else if (f.startsWith('n_')) c.n[f.slice(2)] = o[f]; else c[f] = o[f];
-      c.title = c.name || '이름 없는 도시';
+      c.title = b === 'wup' ? shortName(c.name) || '이름 없는 도시' : c.name || '이름 없는 도시';
       return c;
     });
   }
@@ -30,6 +33,12 @@ export function searchIndex(sets) {
   for (const u of sets.uc) {
     const names = [...new Set([u.name, ...u.alias.split(';').map(s => s.trim())])].filter(Boolean);
     if (u.link.efua >= 0) list[u.link.efua].names.push(...names); else if (names.length) list.push({ c: u, names });
+  }
+  const own = new Map(list.filter(e => e.c.b === 'uc').map(e => [e.c, e]));
+  for (const w of sets.wup) {             // UN 공식 이름도 별칭으로. 어느 경계와도 겹치지 않는 도시는 따로 올린다.
+    if (!w.name) continue;
+    const names = [w.title, w.name], e = list[w.link.efua] ?? own.get(sets.uc[w.link.uc]);
+    if (e) e.names.push(...names.filter(n => !e.names.includes(n))); else list.push({ c: w, names });
   }
   for (const e of list) e.keys = e.names.map(fold);
   return list;
@@ -57,10 +66,10 @@ export function cityHTML(sets, c, grid) {
     if (w > 1 || u > 1) notes.push(`이 eFUA 안에는 WUP 도시 ${w}개, 도시중심부 ${u}개가 있고, 표에는 가장 큰 곳만 나옵니다.`);
   } else notes.push('2015년 eFUA에 포함되지 않은 도시입니다.');
   if (f.efua && f.wup && f.wup.area > f.efua.area) notes.push('WUP 도시가 eFUA보다 넓습니다. eFUA는 2015년 경계이고, 매우 큰 도시중심부를 여러 eFUA로 나눈 경우가 있습니다.');
-  const other = ['wup', 'uc', 'efua'].filter(b => f[b] && f[b].name && f[b].name !== c.name).map(b => `${BOUNDS[b]} ${f[b].name}`);
+  const other = ['wup', 'uc', 'efua'].filter(b => f[b] && f[b].name && (f[b].title !== c.title || (b === 'wup' && b !== c.b && f[b].name !== f[b].title))).map(b => `${BOUNDS[b]} ${f[b].name}`);
   if (other.length) notes.push(`연결된 경계의 이름: ${other.map(esc).join(', ')}`);
   return `<button class="x" aria-label="닫기">×</button>
-  <h2>${esc(c.title)}</h2><p class="sub">${esc([c.country, BOUNDS[c.b] + ' 선택'].filter(Boolean).join(' · '))}</p>
+  <h2>${esc(c.title)}</h2><p class="sub">${esc([c.b === 'wup' && c.name !== c.title ? c.name : '', c.country, BOUNDS[c.b] + ' 선택'].filter(Boolean).join(' · '))}</p>
   <h3>같은 도시, 세 경계 <small>2025년 ${gname} 인구</small></h3>
   <table><thead><tr><th></th>${KEYS.map(b => `<th class="${b === c.b ? 'cur' : ''}"><i class="k ${b}"></i>${BOUNDS[b]}</th>`).join('')}</tr></thead><tbody>
   <tr class="key"><th>총밀도</th>${cells(x => pop(x) / x.area)}</tr>
@@ -72,7 +81,7 @@ export function cityHTML(sets, c, grid) {
   ${two('총밀도', c.pop_ghs / c.area, c.pop_wup / c.area)}
   ${two('체감밀도', c.pwd_ghs, c.pwd_wup)}
   ${two('인구', c.pop_ghs, c.pop_wup, people)}</tbody></table>
-  <div id="ucTrend"></div>
+  <div id="cityTrend"></div>
   ${notes.map(n => `<p class="note">${n}</p>`).join('')}
   <p class="note">밀도 단위는 명/km²입니다. 체감밀도는 1km 셀 밀도를 거주 인구로 가중평균한 값입니다.</p>`;
 }
