@@ -47,7 +47,7 @@ cd web && npm test
 
 ## 배포
 
-`Dockerfile`이 웹을 빌드해 Caddy로 제공합니다. Railway 프로젝트 `density-globe`가 `feat/globe-stage1` 브랜치를 따라가며, 푸시하면 자동으로 다시 배포합니다. DB와 환경변수는 필요 없습니다.
+`Dockerfile`이 웹을 빌드해 Caddy로 제공합니다. Railway 프로젝트 `density-globe`가 `main` 브랜치를 따라가며, 푸시하면 자동으로 다시 배포합니다. DB와 환경변수는 필요 없습니다.
 
 설계와 다음 단계는 [docs/design.md](docs/design.md)에 있습니다.
 
