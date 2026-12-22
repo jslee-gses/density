@@ -4,7 +4,7 @@ import json
 import re
 import fiona
 import numpy as np
-from rasterio.features import geometry_mask
+from rasterio.features import geometry_mask, rasterize
 from rasterio.transform import from_origin
 from shapely.geometry import shape
 from shapely.ops import transform
@@ -22,6 +22,13 @@ def zonal(geom, grids, left, top):
         s = p.sum()
         res.append((s, float((p * p).sum() / s) if s else 0.0))      # 인구, 체감밀도(1km 인구가중)
     return int(m.sum()), res
+
+
+def rasterize_mask(gpkg: str, shape_, left, top) -> np.ndarray:
+    """경계 안이면 1인 1km 격자. eFUA는 원래 1km 셀을 묶어 만든 경계라 손실이 없다."""
+    with fiona.open(gpkg) as src:
+        geoms = [f["geometry"] for f in src]
+    return rasterize(((g, 1) for g in geoms), out_shape=shape_, transform=from_origin(left, top, 1000, 1000), dtype="uint8")
 
 
 def to_lonlat(x, y):

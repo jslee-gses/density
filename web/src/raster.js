@@ -1,12 +1,13 @@
 import { PMTiles } from 'pmtiles';
 import { decode, seqColor, divColor } from './scale.js';
 
-// density://{ghs|wup|diff}/{z}/{x}/{y} : 회색조 밀도 타일을 받아 브라우저에서 색을 입힌다.
+// density://{ghs|wup|diff}[+]/{z}/{x}/{y} (+는 eFUA 안만) : 회색조 밀도 타일을 받아 브라우저에서 색을 입힌다.
 const SEQ = Array.from({ length: 256 }, (_, v) => v === 0 ? null : seqColor(decode(v)));
 const VAL = Array.from({ length: 256 }, (_, v) => decode(v));
 
 export function rasterSource(base) {
   const files = Object.fromEntries(['ghs', 'wup'].map(k => [k, new PMTiles(new URL(`${base}${k}_2025.pmtiles`, location.href).href)]));
+  files.efua = new PMTiles(new URL(`${base}efua_mask.pmtiles`, location.href).href);
   const cache = new Map();
   async function gray(key, z, x, y) {
     const r = await files[key].getZxy(z, x, y);
@@ -29,10 +30,12 @@ export function rasterSource(base) {
     return cache.get(id);
   }
   async function protocol({ url }) {
-    const [key, z, x, y] = url.split('://')[1].split('/');
-    const [a, b] = await Promise.all((key === 'diff' ? ['ghs', 'wup'] : [key]).map(k => values(k, +z, +x, +y)));
+    const [raw, z, x, y] = url.split('://')[1].split('/'), key = raw.replace('+', '');
+    const get = k => values(k, +z, +x, +y);
+    const [m, a, b] = await Promise.all([key === raw ? null : get('efua'), ...(key === 'diff' ? ['ghs', 'wup'] : [key]).map(get)]);
     const img = new ImageData(256, 256), d = img.data;
     for (let i = 0; i < 65536; i++) {
+      if (m && !m[i]) continue;
       const col = b ? (a[i] || b[i] ? divColor(VAL[a[i]], VAL[b[i]]) : null) : SEQ[a[i]];
       if (col) { d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = 255; }
     }

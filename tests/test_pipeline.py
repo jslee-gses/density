@@ -39,3 +39,12 @@ def test_zonal_counts_only_cells_inside_polygon():
     g = np.ones((100, 100), "f4") * 10
     n, [(p, pw)] = boundaries.zonal(box(10000, -40000, 30000, -20000), [g], 0, 0)
     assert (n, p, pw) == (400, 4000, 10)
+
+
+def test_mask_grid_equals_polygon_cells(tmp_path):
+    import fiona
+    p = str(tmp_path / "a.gpkg")
+    with fiona.open(p, "w", driver="GPKG", crs="ESRI:54009", schema={"geometry": "Polygon", "properties": {}}) as f:
+        f.write({"type": "Feature", "geometry": box(2000, -5000, 6000, -1000).__geo_interface__, "properties": {}})
+    m = boundaries.rasterize_mask(p, (10, 10), 0, 0)
+    assert m.sum() == 16 and m[1:5, 2:6].all()

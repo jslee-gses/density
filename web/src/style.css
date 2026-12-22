@@ -41,15 +41,17 @@ tr>*{padding:5px 0;border-bottom:1px solid var(--line)}thead th{font-size:12px}
 #tip{position:fixed;left:0;top:0;z-index:4;pointer-events:none;background:#0e181f;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;font-variant-numeric:tabular-nums}
 #tip[hidden]{display:none}#tip b,#tip span{display:block}#tip span{color:var(--dim)}
 .about{position:absolute;right:12px;top:14px;background:none;border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:13px;cursor:pointer;color:var(--dim)}
-dialog{background:#0e181f;color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:600px;padding:24px}
+dialog{background:#0e181f;color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(680px,calc(100vw - 24px));max-height:88vh;overflow:auto;padding:24px}
 dialog::backdrop{background:rgba(0,0,0,.6)}dialog h2{margin:0 0 12px;font-size:20px}
-dt{font-weight:650;margin-top:12px}dd{margin:2px 0 0;color:#c6d3d6}.src{font-size:13px;color:var(--dim)}
-dialog button{background:#27414a;border:0;border-radius:7px;padding:8px 18px;cursor:pointer}
+dialog section{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}dialog h3{margin:0 0 8px;font-size:17px}
+dialog dl{display:grid;grid-template-columns:96px 1fr;gap:6px 14px;margin:0}dt{color:var(--dim)}dd{margin:0}dialog ul{margin:0;padding-left:18px}dialog li{margin:4px 0}
+a{color:var(--accent)}.src{font-size:13px;color:var(--dim)}
 .maplibregl-ctrl-group{background:var(--panel)!important;border:1px solid var(--line)}.maplibregl-ctrl-group button+button{border-color:var(--line)}
 .maplibregl-ctrl-icon{filter:invert(1)}
 @media(max-width:760px){
+  dialog dl{grid-template-columns:1fr;gap:0}dialog dd{margin-bottom:8px}
   .controls{top:8px;left:8px;right:8px;width:auto;padding:12px}
-  .controls h1{font-size:18px;display:inline}.total{display:inline;margin:0 0 0 8px;font-size:13px}
+  .controls h1{font-size:18px;display:inline}.total{margin:0;font-size:13px}
   .controls fieldset{margin:8px 0 0}.controls legend{display:none}.check{margin:8px 0}
   .panel.legend{left:8px;right:56px;bottom:8px;width:auto;padding:10px 12px}#lnote{display:none}
   .city{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:52%;z-index:3}

@@ -17,8 +17,11 @@ const params = new URLSearchParams(location.search);
 const state = {
   grid: ['ghs', 'wup', 'diff'].includes(params.get('grid')) ? params.get('grid') : 'ghs',
   form: params.get('form') === '2d' ? '2d' : '3d',
+  mask: params.get('mask') === 'efua',
 };
 const GRIDS = ['ghs', 'wup', 'diff'];
+
+const tileURL = g => `density://${g}${state.mask ? '+' : ''}/{z}/{x}/{y}`;
 
 const [meta, world, efua] = await Promise.all([
   json(BASE + 'meta.json'), import('world-atlas/countries-50m.json').then(m => m.default), json(BASE + 'efua.json')]);
@@ -41,7 +44,7 @@ const map = new maplibregl.Map({
       borders: { type: 'geojson', data: mesh(world, world.objects.countries, (a, b) => a !== b) },
       cities: { type: 'geojson', data: cities },
       efua: { type: 'geojson', data: BASE + 'efua.geojson', tolerance: .2 },
-      ...Object.fromEntries(GRIDS.map(g => [g, { type: 'raster', tiles: [`density://${g}/{z}/{x}/{y}`], tileSize: 256, maxzoom: 7 }])),
+      ...Object.fromEntries(GRIDS.map(g => [g, { type: 'raster', tiles: [tileURL(g)], tileSize: 256, maxzoom: 7 }])),
     },
     layers: [
       { id: 'sea', type: 'background', paint: { 'background-color': '#0c1a24' } },
@@ -67,6 +70,7 @@ const use2d = () => state.form === '2d' || map.getZoom() >= 6.5;
 function apply() {
   columns.mode = GRIDS.indexOf(state.grid);
   columns.visible = state.form === '3d';
+  columns.masked = state.mask;
   for (const g of GRIDS) {
     const v = g === state.grid && use2d() ? 'visible' : 'none';
     if (map.getLayoutProperty(g, 'visibility') !== v) map.setLayoutProperty(g, 'visibility', v);
@@ -76,6 +80,7 @@ function apply() {
   legend();
   const u = new URL(location.href);
   u.searchParams.set('grid', state.grid); u.searchParams.set('form', state.form);
+  state.mask ? u.searchParams.set('mask', 'efua') : u.searchParams.delete('mask');
   history.replaceState(history.state, '', u);
 }
 function legend() {
@@ -86,8 +91,10 @@ function legend() {
   $('#ticks').innerHTML = (diff ? [['−33%', 0], ['같음', 50], ['+50%', 100]] : [['1', 0], ['10', 21.3], ['100', 42.6], ['1,000', 63.8], ['1만', 85.1]])
     .map(([t, p]) => `<span style="left:${p}%">${t}</span>`).join('');
   $('#lnote').textContent = diff ? '파랑은 GHS-POP, 주황은 GHS-WUP이 더 큰 곳입니다.' : col ? '높이는 밀도에 비례하고, 색은 로그 척도입니다.' : '색은 로그 척도입니다.';
-  const t = meta.totals;
-  $('#total').textContent = diff ? `세계 합계 차이 ${people(t.wup - t.ghs)} 명` : `2025년 세계 ${people(t[state.grid])} 명`;
+  const t = state.mask ? meta.totals_efua : meta.totals, d = t.wup - t.ghs;
+  $('#total').textContent = diff ? `${state.mask ? 'eFUA 안' : '세계'} 합계 차이 ${d < 0 ? '−' : '+'}${people(Math.abs(d))} 명`
+    : state.mask ? `eFUA 안 ${people(t[state.grid])} 명, 세계의 ${(t[state.grid] / meta.totals[state.grid] * 100).toFixed(0)}%` : `2025년 세계 ${people(t[state.grid])} 명`;
+  $('#efuaHint').textContent = map.getZoom() < 4 ? '확대하면 표시' : '2015년 기준';
 }
 
 function select(c, fly) {
@@ -107,6 +114,8 @@ map.on('load', () => {
     i.onchange = () => { state[key] = i.value; apply(); };
   }
   $('#efua').onchange = apply;
+  $('#mask').checked = state.mask;
+  $('#mask').onchange = e => { state.mask = e.target.checked; for (const g of GRIDS) map.getSource(g).setTiles([tileURL(g)]); apply(); };
   map.on('zoom', () => { if ((map.getLayoutProperty(state.grid, 'visibility') === 'visible') !== use2d()) apply(); else legend(); });
   map.on('click', e => {
     const hit = map.queryRenderedFeatures(e.point, { layers: ['labels', 'efua-hit'].filter(l => map.getLayoutProperty(l, 'visibility') !== 'none') })[0];

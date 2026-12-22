@@ -26,6 +26,35 @@ def decode(v):
     return np.where(v == 0, 0, np.exp((v - 1) / 254 * np.log(DMAX)))
 
 
+def _write(tiles: dict[int, bytes], path: str, meta: dict):
+    with open(path, "wb") as f:
+        w = Writer(f)
+        for t in sorted(tiles):
+            w.write_tile(t, tiles[t])
+        w.finalize({"tile_type": TileType.PNG, "tile_compression": Compression.NONE,
+                    "min_zoom": 0, "max_zoom": MAXZ, "min_lon_e7": -1800000000, "min_lat_e7": -850000000,
+                    "max_lon_e7": 1800000000, "max_lat_e7": 850000000, "center_zoom": 2,
+                    "center_lon_e7": 1270000000, "center_lat_e7": 375000000}, meta)
+    return len(tiles)
+
+
+def build_mask(mask: np.ndarray, left: float, top: float, path: str, name: str) -> int:
+    """0/1 격자를 최근린 표본으로 타일화한다(경계 안 = 255)."""
+    tiles: dict[int, bytes] = {}
+    for z in range(MAXZ + 1):
+        n = 2 ** z * 256
+        lon = (np.arange(n) + 0.5) / n * 360 - 180
+        y, kx = lat_to_moll(np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (np.arange(n) + 0.5) / n)))))
+        ri = np.clip(np.floor((top - y) / 1000).astype("i8"), 0, mask.shape[0] - 1)
+        for ty in range(2 ** z):
+            strip = np.stack([mask[ri[j]].take(np.floor((lon * kx[j] - left) / 1000).astype("i8"), mode="clip")
+                              for j in range(ty * 256, ty * 256 + 256)]) * np.uint8(255)
+            for tx in np.flatnonzero(strip.any(0).reshape(-1, 256).any(1)):
+                ok, buf = cv2.imencode(".png", strip[:, tx * 256:(tx + 1) * 256], [cv2.IMWRITE_PNG_COMPRESSION, 9])
+                tiles[zxy_to_tileid(z, int(tx), ty)] = buf.tobytes()
+    return _write(tiles, path, {"name": name, "encoding": "mask"})
+
+
 def build(grid: np.ndarray, left: float, top: float, path: str, name: str) -> int:
     n = 2 ** MAXZ * 256
     lon = (np.arange(n) + 0.5) / n * 360 - 180
@@ -56,13 +85,4 @@ def build(grid: np.ndarray, left: float, top: float, path: str, name: str) -> in
             emit(z, ty, a[ty * 256:(ty + 1) * 256])
         if z:
             a = cv2.resize(a, (a.shape[1] // 2, a.shape[0] // 2), interpolation=cv2.INTER_AREA)
-    with open(path, "wb") as f:
-        w = Writer(f)
-        for t in sorted(tiles):
-            w.write_tile(t, tiles[t])
-        w.finalize({"tile_type": TileType.PNG, "tile_compression": Compression.NONE,
-                    "min_zoom": 0, "max_zoom": MAXZ, "min_lon_e7": -1800000000, "min_lat_e7": -850000000,
-                    "max_lon_e7": 1800000000, "max_lat_e7": 850000000, "center_zoom": 2,
-                    "center_lon_e7": 1270000000, "center_lat_e7": 375000000},
-                   {"name": name, "encoding": "log8", "dmax": DMAX})
-    return len(tiles)
+    return _write(tiles, path, {"name": name, "encoding": "log8", "dmax": DMAX})

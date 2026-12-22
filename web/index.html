@@ -13,7 +13,7 @@
 
 <header class="panel controls">
   <h1>밀도 지구본</h1>
-  <button class="about" id="aboutBtn">자료와 한계</button>
+  <button class="about" id="aboutBtn">자료 설명</button>
   <p id="total" class="total"></p>
   <fieldset><legend>인구 격자</legend>
     <div class="seg" id="grid">
@@ -28,7 +28,8 @@
       <label><input type="radio" name="form" value="2d"><span>평면</span></label>
     </div>
   </fieldset>
-  <label class="check"><input type="checkbox" id="efua" checked> eFUA 경계 <small>2015년 기준</small></label>
+  <label class="check"><input type="checkbox" id="efua" checked> eFUA 경계 <small id="efuaHint">2015년 기준</small></label>
+  <label class="check"><input type="checkbox" id="mask"> eFUA 안의 격자만 보기</label>
   <div class="search">
     <input id="q" type="search" placeholder="도시 검색 (영문)" aria-label="도시 검색" autocomplete="off">
     <ul id="hits" hidden></ul>
@@ -44,15 +45,51 @@
 <aside class="panel city" id="city" hidden></aside>
 <div id="tip" hidden></div>
 <dialog id="about">
-  <h2>자료와 한계</h2>
-  <dl>
-    <dt>GHS-POP R2023A</dt><dd>2025년, 1km. 센서스 인구를 건물 분포에 따라 격자로 배분한 추정치이며 총합은 UN WPP 2022에 맞춰져 있습니다.</dd>
-    <dt>GHS-WUP-POP R2025A</dt><dd>2025년, 1km. GHS-POP에서 파생되어 UN WPP 2024에 맞춘 격자로, WUP 2025의 바탕입니다. 콩고민주공화국·에리트레아·에티오피아·미얀마·네팔·파라과이·짐바브웨는 공간 배분도 수정되었습니다.</dd>
-    <dt>eFUA (GHS-FUA R2019A)</dt><dd>통근권을 확률 모형으로 추정한 2015년 경계입니다. OECD가 통근 통계로 정한 공식 FUA와 다릅니다. 이 화면의 2025년 인구는 2015년 경계를 고정하고 집계했습니다.</dd>
-    <dt>읽을 때 주의할 점</dt><dd>두 격자는 서로 독립된 관측이 아니므로 차이는 인구 변화가 아니라 추정 방식의 차이입니다. 평면 지도의 셀 값은 로그로 압축해 ±3% 오차가 있고, 도시 표의 값은 원본에서 직접 계산했습니다. 국경은 Natural Earth 자료이며 영유권에 대한 견해가 아닙니다.</dd>
-  </dl>
-  <p class="src">© European Union, JRC (GHSL). Schiavina et al. 2019, 2023, 2025 · Natural Earth · MapLibre</p>
-  <form method="dialog"><button>닫기</button></form>
+  <form method="dialog"><button class="x" aria-label="닫기">×</button></form>
+  <h2>자료 설명</h2>
+  <p>GHS-POP과 GHS-WUP-POP은 셀마다 인구가 들어 있는 <b>격자</b>이고, eFUA는 도시권의 범위를 정한 <b>경계</b>입니다. 셋 모두 유럽연합 집행위원회 공동연구센터(JRC)가 만들어 무료로 공개합니다.</p>
+
+  <section>
+    <h3>GHS-POP <small>인구 격자, R2023A</small></h3>
+    <dl>
+      <dt>만드는 방법</dt><dd>센서스 인구(CIESIN GPWv4.11)를 위성영상에서 추정한 주거용 건물 부피에 비례해 셀에 나눕니다.</dd>
+      <dt>범위</dt><dd>1975~2030년 5년 간격, 100m와 1km. 이 화면은 2025년 1km를 씁니다.</dd>
+      <dt>총합 기준</dt><dd>UN 세계인구전망 2022 (2025년 81.92억 명)</dd>
+      <dt>특성</dt><dd>100m 해상도가 있어 도시 내부 분석에 알맞습니다. 2025년 값은 관측이 아니라 추세를 연장한 추정치입니다.</dd>
+      <dt>출처</dt><dd>Schiavina et al. (2023). <a href="https://data.jrc.ec.europa.eu/dataset/2ff68a52-5b5b-4a22-8f40-c41da8332cfe" target="_blank" rel="noopener">JRC 데이터 카탈로그</a></dd>
+    </dl>
+  </section>
+  <section>
+    <h3>GHS-WUP-POP <small>인구 격자, R2025A</small></h3>
+    <dl>
+      <dt>만드는 방법</dt><dd>1975~2020년은 GHS-POP을 보완한 값입니다. 2025년부터는 기능권역별 증가율을 전망하고 CRISP 모형으로 셀에 나눕니다.</dd>
+      <dt>범위</dt><dd>1975~2100년 5년 간격, 1km. 이 화면은 2025년을 씁니다.</dd>
+      <dt>총합 기준</dt><dd>UN 세계인구전망 2024 (2025년 82.32억 명)</dd>
+      <dt>특성</dt><dd>UN 세계도시화전망(WUP) 2025의 도시 인구가 이 격자에서 나옵니다. 콩고민주공화국, 에리트레아, 에티오피아, 미얀마, 네팔, 파라과이, 짐바브웨는 인구 배분도 바로잡았습니다.</dd>
+      <dt>알려진 문제</dt><dd>이집트, 이란, 일본의 일부 입력 자료가 불확실하고, 페루, 튀르키예, 서사하라, 취리히 호수 주변은 인구 위치가 어긋난 곳이 있습니다.</dd>
+      <dt>출처</dt><dd>Schiavina et al. (2025). <a href="https://human-settlement.emergency.copernicus.eu/ghs_wup_pop_r2025a.php" target="_blank" rel="noopener">GHSL 자료 페이지</a></dd>
+    </dl>
+  </section>
+  <section>
+    <h3>eFUA <small>도시권 경계, GHS-FUA R2019A</small></h3>
+    <dl>
+      <dt>만드는 방법</dt><dd>도시중심부까지의 이동시간, 중심부 면적, 셀 인구, 국가 1인당 GDP로 각 1km 셀이 통근권에 속할 확률을 추정해 묶습니다. 모형은 OECD 공식 FUA로 학습했습니다.</dd>
+      <dt>범위</dt><dd>2015년 한 시점, 188개 국가·지역의 도시권 9,031개</dd>
+      <dt>특성</dt><dd>통근 통계가 없는 나라까지 같은 기준으로 비교할 수 있습니다. 통근 통계와 행정구역으로 정한 OECD 공식 FUA와는 경계가 다릅니다.</dd>
+      <dt>격자와의 관계</dt><dd>경계 파일만 배포되지만 경계선이 1km 셀을 따라가므로 인구 격자와 정확히 겹칩니다. ‘eFUA 안의 격자만 보기’가 이 성질을 이용합니다.</dd>
+      <dt>출처</dt><dd>Schiavina et al. (2019), Moreno-Monroy et al. (2021). <a href="https://data.jrc.ec.europa.eu/dataset/347f0337-f2da-4592-87b3-e25975ec2c95" target="_blank" rel="noopener">JRC 데이터 카탈로그</a></dd>
+    </dl>
+  </section>
+  <section>
+    <h3>읽을 때 주의할 점</h3>
+    <ul>
+      <li>두 격자는 뿌리가 같습니다. 차이는 인구 변화가 아니라 추정 방식의 차이입니다.</li>
+      <li>eFUA의 2025년 인구는 2015년 경계를 고정하고 집계했습니다. 그 뒤 넓어진 시가지는 빠져 있습니다.</li>
+      <li>평면 지도의 셀 값에는 ±3%의 압축 오차가 있습니다. 도시 표의 값은 원본에서 계산했습니다.</li>
+      <li>국경은 Natural Earth 자료이며 영유권에 대한 견해가 아닙니다.</li>
+    </ul>
+  </section>
+  <p class="src">인구·경계 자료 © European Union, JRC (GHSL). 원본을 합산하고 변환해 표시했습니다. 지도 라이브러리 MapLibre.</p>
 </dialog>
 </body>
 </html>

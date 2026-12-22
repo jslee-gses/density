@@ -45,7 +45,7 @@ const angle = (a, b, c, d) => {
 
 export class ColumnLayer {
   id = 'columns'; type = 'custom'; renderingMode = '3d';
-  mode = 0; visible = true; levels = {}; programs = {};
+  mode = 0; visible = true; masked = false; levels = {}; programs = {};
   constructor(meta, base) { this.meta = meta; this.base = base; }
 
   onAdd(map, gl) {
@@ -56,18 +56,20 @@ export class ColumnLayer {
     this.vao = gl.createVertexArray();
     this.load(50);
   }
+  key(km) { return km + (this.masked ? 'km_efua' : 'km'); }
   async load(km) {
-    if (this.levels[km]) return;
-    this.levels[km] = { ready: false };
+    const key = this.key(km);
+    if (this.levels[key]) return;
+    this.levels[key] = { ready: false };
     try {
-      const r = await fetch(`${this.base}cells_${km}km.bin`);
+      const r = await fetch(`${this.base}cells_${key}.bin`);
       if (!r.ok) throw new Error(r.status);
       const data = await r.arrayBuffer(), gl = this.gl, buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      this.levels[km] = { ready: true, buf };
+      this.levels[key] = { ready: true, buf };
       this.map.triggerRepaint();
-    } catch (e) { delete this.levels[km]; this.onerror?.(e); }
+    } catch (e) { delete this.levels[key]; this.onerror?.(e); }
   }
   program(gl, sd) {
     if (this.programs[sd.variantName]) return this.programs[sd.variantName];
@@ -89,7 +91,7 @@ export class ColumnLayer {
   level(z) {
     const want = cellFor(z);
     this.load(want);
-    return [want, 25, 50].find(k => k >= want && this.levels[k]?.ready);
+    return [want, 25, 50].find(k => k >= want && this.levels[this.key(k)]?.ready);
   }
   render(gl, args) {
     const z = this.map.getZoom(), fade = Math.min(1, Math.max(0, (7.2 - z) / .7));
@@ -114,13 +116,13 @@ export class ColumnLayer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.boxBuf);
     gl.enableVertexAttribArray(P.box); gl.vertexAttribPointer(P.box, 3, gl.FLOAT, false, 16, 0); gl.vertexAttribDivisor(P.box, 0);
     gl.enableVertexAttribArray(P.shade); gl.vertexAttribPointer(P.shade, 1, gl.FLOAT, false, 16, 12); gl.vertexAttribDivisor(P.shade, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.levels[km].buf);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.levels[this.key(km)].buf);
     gl.enableVertexAttribArray(P.cell); gl.vertexAttribDivisor(P.cell, 1);
     // 화면에 들어올 수 있는 15° 블록만 그린다.
     const c = this.map.getCenter(), h = this.map.getCanvas().clientHeight, w = this.map.getCanvas().clientWidth;
     const reach = Math.min(92, Math.hypot(w, h) / 2 / (512 * 2 ** z) * 360 * (1 + this.map.getPitch() / 25)) + 12;
     gl.disable(gl.CULL_FACE);
-    for (const [bx, by, start, n] of this.meta.columns[km].blocks) {
+    for (const [bx, by, start, n] of (this.masked ? this.meta.columns_efua : this.meta.columns)[km].blocks) {
       if (angle(c.lng, c.lat, bx, by) > reach) continue;
       gl.vertexAttribPointer(P.cell, 4, gl.FLOAT, false, 16, start * 16);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, n);
