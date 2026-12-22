@@ -1,6 +1,7 @@
 """전체 산출물 생성: python pipeline/build.py --pop A.tif --wup B.tif --fua C.gpkg --wupcity D.shp --uc E.gpkg --out web/public/data
 
---only-boundaries를 붙이면 격자 타일은 그대로 두고 도시 경계만 다시 만든다.
+--only-boundaries를 붙이면 격자 타일은 그대로 두고 도시 경계와 국가 집중도만 다시 만든다.
+countries.geojson은 web에서 npm run basemap으로 먼저 만든다.
 """
 from __future__ import annotations
 import argparse
@@ -8,6 +9,7 @@ import json
 from pathlib import Path
 import boundaries
 import columns
+import nations
 import tiles
 from grid import load
 
@@ -26,9 +28,11 @@ def main():
     g2, l2, tp2, t2 = load(a.wup)
     if (left, top, g1.shape) != (l2, tp2, g2.shape):
         raise ValueError("두 격자의 범위가 다릅니다")
-    boundaries.build({"efua": list(boundaries.read_efua(a.fua)), "wup": list(boundaries.read_wup(a.wupcity)),
+    cells, titles = boundaries.build({"efua": list(boundaries.read_efua(a.fua)), "wup": list(boundaries.read_wup(a.wupcity)),
                       "uc": list(boundaries.read_uc(a.uc))}, [g1, g2], left, top, out)
     if a.only_boundaries:
+        del g1, g2
+        nations.build(out / "countries.geojson", cells, titles, {"ghs": a.pop, "wup": a.wup}, left, top, out)
         return
     meta = {"year": 2025, "totals": {"ghs": t1, "wup": t2}, "dmax": tiles.DMAX}
 
@@ -58,6 +62,7 @@ def main():
         del g
     meta["columns_efua"] = save_columns("_efua", inside)
     meta["totals_efua"] = dict(zip(("ghs", "wup"), meta["columns_efua"]["10"]["sums"]))
+    nations.build(out / "countries.geojson", cells, titles, {"ghs": a.pop, "wup": a.wup}, left, top, out)
     (out / "meta.json").write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
 
 

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { ranking, parseNations } from '../src/nation.js';
 import assert from 'node:assert/strict';
 import { decode, cellFor, DMAX } from '../src/scale.js';
 import { parse, family, searchIndex, search, people } from '../src/city.js';
@@ -19,5 +20,13 @@ test('검색은 악센트를 무시하고 별칭과 eFUA 밖 도시를 찾는다
   assert.deepEqual(search(x, 'sao').map(r => r.c.name), ['São Paulo', 'Saomin']);
   const [r] = search(x, 'inche'); assert.equal(r.c.name, 'Seoul'); assert.equal(r.via, 'Incheon');
   assert.deepEqual(search(x, ' '), []);
+});
+const nat = (i, a2, pop, cities, half = .01) => { const s = { n: cities.length, hhi: .2, top: cities.map((v, k) => [k, v]) }, x = { ghs: s, wup: s }; return { i, a2, name: a2, area: 1, pop: { ghs: pop, wup: pop }, half: { ghs: half, wup: half }, b: { efua: x, wup: x, uc: x } }; };
+test('국가 순위: 소국과 값 없는 나라는 빠지고, 땅 비율은 작은 순', () => {
+  const l = [nat(1, 'KR', 5e7, [2.5e7, 5e6], .02), nat(2, 'JP', 1e8, [3e7, 1.5e7], .01), nat(3, 'SG', 6e6, [6e6]), nat(4, 'LI', 4e4, [2e4, 1e4])];
+  assert.deepEqual(ranking(l, 'share', 'efua', 'ghs').map(r => r.c.a2), ['SG', 'KR', 'JP']);
+  assert.deepEqual(ranking(l, 'ratio', 'efua', 'ghs').map(r => [r.c.a2, r.v]), [['KR', 5], ['JP', 2]]);
+  assert.deepEqual(ranking(l, 'half', 'efua', 'ghs').map(r => r.c.a2).slice(-1), ['KR']);
+  assert.equal(parseNations({ countries: [nat(1, 'KR', 1, [])], names: {} }).list[0].ko, '대한민국');
 });
 test('인구 표기', () => { assert.equal(people(8191988536), '81.92억'); assert.equal(people(25400315), '2,540만'); });

@@ -6,6 +6,7 @@
 
 - 인구 격자: GHS-POP R2023A, GHS-WUP-POP R2025A (모두 2025년), eFUA 안의 GHS-POP
 - 경계: eFUA (GHS-FUA R2019A, 2015년) 9,031개, WUP 도시 (GHS-WUP-MTUC R2025A, 2025년) 12,140개, GHSL 도시중심부 (GHS-UCDB R2024A V1.2, 2025년) 11,422개
+- 국가 집중도: 1위 도시 인구 비중, 1·2위 도시 배율, HHI를 세 경계로 비교하고, 경계와 무관한 '인구 절반이 사는 땅'을 함께 표시
 - 도시 정보: 같은 도시의 세 경계 비교, 같은 경계의 두 격자 비교 (인구, 면적, 총밀도, 체감밀도)
 
 ## 실행
@@ -24,6 +25,7 @@ npm run dev
 
 ```bash
 pip install -r requirements.txt
+(cd web && npm ci && npm run basemap)   # 국경 도형
 python pipeline/build.py \
   --pop GHS_POP_E2025_GLOBE_R2023A_54009_1000_V1_0.tif \
   --wup GHS_WUP_POP_E2025_GLOBE_R2025A_54009_1000_V1_0.tif \

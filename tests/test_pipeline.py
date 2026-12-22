@@ -4,7 +4,7 @@ import numpy as np
 import pyproj
 from shapely.geometry import box
 sys.path.insert(0, str(Path(__file__).parents[1] / "pipeline"))
-import boundaries, columns, tiles
+import boundaries, columns, nations, tiles
 from grid import lat_to_moll, moll_row_params
 
 P = pyproj.Transformer.from_crs(4326, "ESRI:54009", always_xy=True)
@@ -58,3 +58,10 @@ def test_mask_grid_equals_polygon_cells(tmp_path):
         f.write({"type": "Feature", "geometry": box(2000, -5000, 6000, -1000).__geo_interface__, "properties": {}})
     m = boundaries.rasterize_mask(p, (10, 10), 0, 0)
     assert m.sum() == 16 and m[1:5, 2:6].all()
+
+
+def test_half_area_and_city_system():
+    p = np.array([1, 1, 1, 1, 6, 0.0001], "f4")
+    assert nations.half_area(p, 100) == 0.01                 # 가장 조밀한 셀 하나가 절반을 넘는다
+    s = nations.city_system(np.array([10.0, 60, 30]))
+    assert s["n"] == 3 and s["hhi"] == 0.46 and list(s["order"]) == [1, 2, 0]

@@ -10,6 +10,7 @@ function ramp(stops, t) {
 export const decode = v => v === 0 ? 0 : Math.exp((v - 1) / 254 * Math.log(DMAX));
 /** 밀도 1~50,000명/km²를 로그로 0~1에 대응 */
 export const seqT = d => Math.log(Math.max(d, 1)) / Math.log(50000);
+export const rampColor = t => ramp(SEQ, t);
 export const seqColor = d => ramp(SEQ, seqT(d));
 export const css = (n = 12) => `linear-gradient(90deg,${Array.from({ length: n + 1 }, (_, i) => `rgb(${ramp(SEQ, i / n)})`).join()})`;
 export const glsl = name => {

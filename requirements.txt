@@ -5,3 +5,4 @@ fiona
 shapely
 pmtiles
 pytest
+pycountry

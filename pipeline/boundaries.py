@@ -90,8 +90,8 @@ def to_lonlat(x, y):
     return np.round(np.asarray(x) * k, 3), np.round(lat, 3)
 
 
-def build(sources: dict, grids, left, top, out) -> dict:
-    """sources: {key: 레코드 목록}. {key}.geojson과 cities.json을 쓴다."""
+def build(sources: dict, grids, left, top, out):
+    """sources: {key: 레코드 목록}. {key}.geojson과 cities.json을 쓰고 (도시별 셀, 도시 이름)을 돌려준다."""
     ncols, cells = grids[0].shape[1], {}
     for key in KEYS:
         feats, cells[key] = [], []
@@ -123,4 +123,4 @@ def build(sources: dict, grids, left, top, out) -> dict:
                   "rows": [[q[f] for f in FIELDS] + [int(links[a, b][0][i]) for b in others] + [int(links[a, b][1][i]) for b in others]
                            + ([q["alias"]] if a == "uc" else []) for i, q in enumerate(sources[a])]}
     (out / "cities.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    return doc
+    return cells, {b: [q["name"] for q in sources[b]] for b in KEYS}

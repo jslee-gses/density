@@ -15,6 +15,32 @@
   <h1>밀도 지구본</h1>
   <button class="about" id="aboutBtn">자료 설명</button>
   <p id="total" class="total"></p>
+  <div class="seg view" id="view">
+    <label><input type="radio" name="view" value="city" checked><span>도시 밀도</span></label>
+    <label><input type="radio" name="view" value="nation"><span>국가 집중도</span></label>
+  </div>
+  <div id="nationCtl" hidden>
+    <fieldset class="bounds"><legend>지표</legend>
+      <label class="check"><input type="radio" name="metric" value="share"> 1위 도시 인구 비중</label>
+      <label class="check"><input type="radio" name="metric" value="ratio"> 1·2위 도시 배율</label>
+      <label class="check"><input type="radio" name="metric" value="hhi"> 도시 집중 지수 (HHI)</label>
+      <label class="check"><input type="radio" name="metric" value="half"> 인구 절반이 사는 땅</label>
+    </fieldset>
+    <fieldset id="nbSet"><legend>도시 경계</legend>
+      <div class="seg">
+        <label><input type="radio" name="nb" value="efua"><span>eFUA</span></label>
+        <label><input type="radio" name="nb" value="wup"><span>WUP 도시</span></label>
+        <label><input type="radio" name="nb" value="uc"><span>도시중심부</span></label>
+      </div>
+    </fieldset>
+    <fieldset><legend>인구 격자</legend>
+      <div class="seg">
+        <label><input type="radio" name="ng" value="ghs"><span>GHS-POP</span></label>
+        <label><input type="radio" name="ng" value="wup"><span>GHS-WUP</span></label>
+      </div>
+    </fieldset>
+  </div>
+  <div id="cityCtl">
   <fieldset><legend>인구 격자</legend>
     <div class="seg" id="grid">
       <label><input type="radio" name="grid" value="ghs" checked><span>GHS-POP</span></label>
@@ -36,6 +62,7 @@
   <div class="search">
     <input id="q" type="search" placeholder="도시 검색 (영문)" aria-label="도시 검색" autocomplete="off">
     <ul id="hits" hidden></ul>
+  </div>
   </div>
 </header>
 
@@ -100,6 +127,16 @@
       <dt>범위</dt><dd>2025년 경계 11,422개</dd>
       <dt>특성</dt><dd>경계마다 기후, 배출량, 녹지, GDP 등 여러 지표가 함께 배포됩니다. 정의가 같아 WUP 도시와 대부분 겹치며, 두 경계의 차이는 바탕 격자와 검증 여부에서 나옵니다.</dd>
       <dt>출처</dt><dd>Mari Rivero et al. (2024). <a href="https://data.jrc.ec.europa.eu/dataset/1a338be6-7eaf-480c-9664-3a8ade88cbcd" target="_blank" rel="noopener">JRC 데이터 카탈로그</a></dd>
+    </dl>
+  </section>
+  <section>
+    <h3>국가 집중도 <small>이 지도에서 계산한 값</small></h3>
+    <dl>
+      <dt>1위 도시 비중</dt><dd>1위 도시 인구 ÷ 전국 인구. 분모가 같아 세 경계를 그대로 비교할 수 있습니다.</dd>
+      <dt>1·2위 배율</dt><dd>1위 도시 인구 ÷ 2위 도시 인구</dd>
+      <dt>HHI</dt><dd>각 도시가 그 나라 도시 인구 합계에서 차지하는 비중의 제곱합</dd>
+      <dt>인구 절반이 사는 땅</dt><dd>밀도가 높은 1km 셀부터 더해 인구 절반이 되는 셀 수 ÷ 육지 셀 수. 도시 경계를 쓰지 않습니다. 사막처럼 사람이 살 수 없는 땅이 넓은 나라는 작게 나옵니다.</dd>
+      <dt>국가 구분</dt><dd>Natural Earth 국경으로 1km 셀마다 국가를 정했습니다. 국경을 넘는 도시는 나누어 셌고, 해외 영토는 본국에 포함된 경우가 있습니다.</dd>
     </dl>
   </section>
   <section>
