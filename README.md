@@ -5,8 +5,8 @@
 공개 주소: https://density-globe-production.up.railway.app
 
 - 인구 격자: GHS-POP R2023A, GHS-WUP-POP R2025A (모두 2025년), eFUA 안의 GHS-POP
-- 경계: eFUA (GHS-FUA R2019A, 2015년) 9,031개
-- 도시 정보: 인구, 총밀도, 체감밀도(1km 인구가중), eFUA와 도시중심부 비교
+- 경계: eFUA (GHS-FUA R2019A, 2015년) 9,031개, WUP 도시 (GHS-WUP-MTUC R2025A, 2025년) 12,140개, GHSL 도시중심부 (GHS-UCDB R2024A V1.2, 2025년) 11,422개
+- 도시 정보: 같은 도시의 세 경계 비교, 같은 경계의 두 격자 비교 (인구, 면적, 총밀도, 체감밀도)
 
 ## 실행
 
@@ -28,6 +28,8 @@ python pipeline/build.py \
   --pop GHS_POP_E2025_GLOBE_R2023A_54009_1000_V1_0.tif \
   --wup GHS_WUP_POP_E2025_GLOBE_R2025A_54009_1000_V1_0.tif \
   --fua GHS_FUA_UCDB2015_GLOBE_R2019A_54009_1K_V1_0.gpkg \
+  --wupcity GHS_WUP_MTUC_MT_GLOBE_R2025A_v1_1.shp \
+  --uc GHS_UCDB_GLOBE_R2024A.gpkg \
   --out web/public/data
 ```
 
@@ -51,4 +53,6 @@ cd web && npm test
 - Schiavina M. et al. (2023) GHS-POP R2023A. European Commission, JRC.
 - Schiavina M. et al. (2025) GHS-WUP-POP R2025A. European Commission, JRC.
 - Schiavina M. et al. (2019) GHS-FUA R2019A. European Commission, JRC. doi:10.2905/347F0337-F2DA-4592-87B3-E25975EC2C95
+- Schiavina M. et al. (2025) GHS-WUP-MTUC R2025A. European Commission, JRC.
+- Mari Rivero I. et al. (2024) GHS-UCDB R2024A. European Commission, JRC. doi:10.2905/1a338be6-7eaf-480c-9664-3a8ade88cbcd
 - Natural Earth (국경, 해안선)

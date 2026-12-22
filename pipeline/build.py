@@ -1,4 +1,7 @@
-"""전체 산출물 생성: python pipeline/build.py --pop A.tif --wup B.tif --fua C.gpkg --out web/public/data"""
+"""전체 산출물 생성: python pipeline/build.py --pop A.tif --wup B.tif --fua C.gpkg --wupcity D.shp --uc E.gpkg --out web/public/data
+
+--only-boundaries를 붙이면 격자 타일은 그대로 두고 도시 경계만 다시 만든다.
+"""
 from __future__ import annotations
 import argparse
 import json
@@ -13,8 +16,9 @@ SIZES = (50, 25, 10)
 
 def main():
     ap = argparse.ArgumentParser()
-    for k in ("pop", "wup", "fua", "out"):
+    for k in ("pop", "wup", "fua", "wupcity", "uc", "out"):
         ap.add_argument("--" + k, required=True)
+    ap.add_argument("--only-boundaries", action="store_true")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -22,6 +26,10 @@ def main():
     g2, l2, tp2, t2 = load(a.wup)
     if (left, top, g1.shape) != (l2, tp2, g2.shape):
         raise ValueError("두 격자의 범위가 다릅니다")
+    boundaries.build({"efua": list(boundaries.read_efua(a.fua)), "wup": list(boundaries.read_wup(a.wupcity)),
+                      "uc": list(boundaries.read_uc(a.uc))}, [g1, g2], left, top, out)
+    if a.only_boundaries:
+        return
     meta = {"year": 2025, "totals": {"ghs": t1, "wup": t2}, "dmax": tiles.DMAX}
 
     def save_columns(suffix, layers):
@@ -34,9 +42,6 @@ def main():
         return res
 
     meta["columns"] = save_columns("", {km: columns.aggregate([g1, g2], left, top, km) for km in SIZES})
-    props = boundaries.build(a.fua, [g1, g2], left, top, str(out / "efua.geojson"))
-    (out / "efua.json").write_text(json.dumps(props, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print("eFUA", len(props), flush=True)
     size = g1.shape
     del g1, g2                                    # 전 지구 격자는 장당 2.6GB이므로 이후는 하나씩 처리한다
     mask = boundaries.rasterize_mask(a.fua, size, left, top)

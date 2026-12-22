@@ -37,8 +37,18 @@ def test_encoding_error_within_3_percent():
 
 def test_zonal_counts_only_cells_inside_polygon():
     g = np.ones((100, 100), "f4") * 10
-    n, [(p, pw)] = boundaries.zonal(box(10000, -40000, 30000, -20000), [g], 0, 0)
-    assert (n, p, pw) == (400, 4000, 10)
+    c = boundaries.cells_in(box(10000, -40000, 30000, -20000), 0, 0, 100)
+    assert len(c) == 400 and boundaries.zonal(c, g) == (4000, 10)
+
+
+def test_link_picks_largest_shared_population():
+    w = np.array([[1, 1, 50, 5, 0, 7]], "f4")
+    a = [np.array([0, 1, 2, 3]), np.array([5])]
+    b = [np.array([0, 1]), np.array([2]), np.array([3, 5])]
+    best, inside = boundaries.link(a, b, w)
+    assert list(best) == [1, 2] and list(inside) == [2, 1]
+    best, _ = boundaries.link([np.array([4])], [np.array([4])], w)   # 인구 0인 겹침은 연결하지 않는다
+    assert list(best) == [-1]
 
 
 def test_mask_grid_equals_polygon_cells(tmp_path):

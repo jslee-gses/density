@@ -21,7 +21,7 @@
 | `pipeline/grid.py` | Mollweide 격자 읽기와 좌표 변환 |
 | `pipeline/columns.py` | 50·25·10km 등면적 셀 합산 (기둥) |
 | `pipeline/tiles.py` | 1km 밀도 타일 (PMTiles, 8비트 로그) |
-| `pipeline/boundaries.py` | 경계 변환과 경계 내 집계 |
+| `pipeline/boundaries.py` | 세 경계의 변환, 집계, 같은 도시 연결 |
 | `web/src/columns.js` | 기둥 레이어 |
 | `web/src/raster.js` | 타일 색 입히기와 셀 값 조회 |
 | `web/src/city.js` | 도시 패널과 검색 |
@@ -44,7 +44,7 @@
 ## 단계
 
 1. **완료** GHS-POP·GHS-WUP·eFUA 격자 탭, eFUA 경계, 도시 패널, 자료 설명
-2. 경계 비교: WUP 2025 도시(GHS-WUP-MTUC), GHSL 도시중심부(GHS-UCDB R2024A), OECD 공식 FUA, 행정구역
+2. **일부 완료** 경계 비교: WUP 2025 도시와 GHSL 도시중심부 반영. OECD 공식 FUA와 행정구역이 남음
    - 행정구역은 나라마다 '시'의 단계가 달라 3장 표본 30개 도시부터 시작한다.
    - 경계를 추가할 때 `boundaries.py`가 같은 규칙으로 집계하고, 패널의 비교표에 열을 더한다.
 3. 국가별 집중도: 1위 도시 비중, 1·2위 배율, HHI. 선택한 경계에 따라 다시 계산한 값을 함께 저장한다.

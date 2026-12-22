@@ -15,7 +15,10 @@ legend{padding:0;margin-bottom:5px;font-size:13px;color:var(--dim)}
 .seg span{display:block;text-align:center;padding:5px 2px;border-radius:5px;font-size:14px;color:var(--dim)}
 .seg input:checked+span{background:#27414a;color:#fff;font-weight:600}
 .seg input:focus-visible+span{outline:2px solid var(--accent)}
-.check{display:flex;gap:8px;align-items:center;margin:2px 0 12px;cursor:pointer}.check input{accent-color:#ffb27a;width:16px;height:16px}
+.check{display:flex;gap:8px;align-items:center;margin:2px 0 12px;cursor:pointer} .check input{accent-color:#43aaa3;width:16px;height:16px;margin:0}
+.bounds .check{margin:0 0 5px}.bounds{margin-bottom:12px}
+.k{display:inline-block;width:18px;height:0;border-top:3px solid var(--c)}
+.efua{--c:#ff8f3d}.wup{--c:#a78bff}.uc{--c:#ffe96b}.k.uc{border-top-style:dashed}
 small{color:var(--dim);font-size:13px;font-weight:400}
 .search{position:relative}
 .search input{width:100%;background:#0a1218;border:1px solid var(--line);border-radius:7px;padding:8px 10px}
@@ -29,7 +32,7 @@ small{color:var(--dim);font-size:13px;font-weight:400}
 #ticks{position:relative;height:20px;font-size:12px;color:var(--dim);margin-top:3px}
 #ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}#ticks span:first-child{transform:none}#ticks span[style*="100%"]{transform:translateX(-100%)}
 #lnote{margin:4px 0 0;font-size:13px;color:var(--dim)}
-.city{top:16px;right:16px;width:336px;max-height:calc(100% - 32px);overflow:auto}
+.city{top:16px;right:16px;width:368px;max-height:calc(100% - 32px);overflow:auto}
 .city[hidden]{display:none}
 .city h2{font-size:21px;line-height:1.25;margin:0 30px 0 0}.sub{margin:3px 0 12px;color:var(--dim)}
 .city h3{font-size:14px;margin:14px 0 4px}
@@ -37,6 +40,8 @@ small{color:var(--dim);font-size:13px;font-weight:400}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 th{font-weight:400;text-align:left;color:var(--dim)}td,thead th:not(:first-child){text-align:right}
 tr>*{padding:5px 0;border-bottom:1px solid var(--line)}thead th{font-size:12px}
+.city .cur{background:#1b2d36}.city thead .k{vertical-align:middle;margin-right:4px;width:14px}.city td,.city thead th{padding-left:6px;padding-right:6px}
+.key td{font-size:17px;font-weight:650}
 .note{font-size:13px;color:var(--dim);margin:12px 0 0}
 #tip{position:fixed;left:0;top:0;z-index:4;pointer-events:none;background:#0e181f;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;font-variant-numeric:tabular-nums}
 #tip[hidden]{display:none}#tip b,#tip span{display:block}#tip span{color:var(--dim)}
