@@ -2,6 +2,8 @@
 
 전 세계 1km 인구 격자와 도시권 경계를 지구본 위에서 비교하는 웹 지도입니다.
 
+공개 주소: https://density-globe-production.up.railway.app
+
 - 인구 격자: GHS-POP R2023A, GHS-WUP-POP R2025A (모두 2025년), 두 격자의 차이
 - 경계: eFUA (GHS-FUA R2019A, 2015년) 9,031개, eFUA 안의 격자만 보기
 - 도시 정보: 인구, 총밀도, 체감밀도(1km 인구가중), eFUA와 도시중심부 비교
@@ -38,7 +40,7 @@ cd web && npm test
 
 ## 배포
 
-`Dockerfile`이 웹을 빌드해 Caddy로 제공합니다. Railway는 `railway.json`을 읽습니다. DB와 환경변수는 필요 없습니다.
+`Dockerfile`이 웹을 빌드해 Caddy로 제공합니다. Railway 프로젝트 `density-globe`가 `feat/globe-stage1` 브랜치를 따라가며, 푸시하면 자동으로 다시 배포합니다. DB와 환경변수는 필요 없습니다.
 
 설계와 다음 단계는 [docs/design.md](docs/design.md)에 있습니다.
 
