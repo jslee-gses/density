@@ -6,7 +6,8 @@ import './style.css';
 import { ColumnLayer } from './columns.js';
 import { rasterSource } from './raster.js';
 import { css, cellFor } from './scale.js';
-import { METRICS, cityDots, fillColor, legendHTML, nationHTML, parseNations, rankHTML } from './nation.js';
+import { METRICS, NOW, cityDots, fillColor, legendHTML, nationHTML, parseNations, rankHTML, trend } from './nation.js';
+import { bindChart, lineChart } from './chart.js';
 import { BOUNDS, cityHTML, family, parse, search, searchIndex, nf, people } from './city.js';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -25,7 +26,7 @@ const state = {
   metric: params.get('metric') in METRICS ? params.get('metric') : 'share',
   nb: params.get('nb') in BOUNDS ? params.get('nb') : 'efua',
   ng: params.get('ng') === 'wup' ? 'wup' : 'ghs',
-  nation: null, rank: innerWidth > 760,
+  year: +params.get('year') || NOW, cmp: undefined, nation: null, rank: innerWidth > 760,
 };
 
 const [meta, world, doc] = await Promise.all([
@@ -96,10 +97,21 @@ function loadBound(b) {
   map.getSource('b-' + b).setData(new URL(`${BASE}${b}.geojson`, location.href).href);
 }
 
+let kept = null;
 function apply() {
   const nation = !isCity();
   $('#nationCtl').hidden = !nation; $('#cityCtl').hidden = nation;
   if (nation && !N) loadNations();
+  if (N && !N.years.includes(state.year)) state.year = NOW;
+  if (state.metric === 'half') state.year = NOW;
+  const past = nation && state.year !== NOW;
+  // 과거 연도는 도시중심부·GHS-POP만 있으므로 잠시 바꾸고, 2025년으로 돌아오면 되돌린다.
+  if (past) { kept ??= [state.nb, state.ng]; state.nb = 'uc'; state.ng = 'ghs'; } else if (kept) { [state.nb, state.ng] = kept; kept = null; }
+  for (const n of ['nb', 'ng', 'metric']) for (const i of document.getElementsByName(n)) i.checked = i.value === state[n];
+  $('#yearSet').disabled = state.metric === 'half' || !N; $('#ngSet').disabled = past;
+  $('#yearOut').textContent = state.year;
+  if (N) $('#year').value = N.years.indexOf(state.year);
+  $('#yearNote').textContent = state.metric === 'half' ? '이 지표는 2025년만 있습니다.' : past ? 'GHSL 도시중심부와 GHS-POP으로만 볼 수 있습니다.' : '';
   columns.mode = state.grid === 'wup' ? 1 : 0;
   columns.visible = !nation && state.form === '3d';
   columns.masked = state.grid === 'efua';
@@ -116,10 +128,10 @@ function apply() {
   show('labels', !nation);
   for (const l of ['nations', 'nation-sel', 'dots', 'dot-labels']) show(l, nation);
   if (nation && N) {
-    $('#nbSet').disabled = !METRICS[state.metric].cities;
-    map.setPaintProperty('nations', 'fill-color', fillColor(N.list, state.metric, state.nb, state.ng));
+    $('#nbSet').disabled = past || !METRICS[state.metric].cities;
+    map.setPaintProperty('nations', 'fill-color', fillColor(N.list, state.metric, state.nb, state.ng, state.year));
     map.setFilter('nation-sel', ['==', ['get', 'i'], state.nation?.i ?? -1]);
-    map.getSource('dots').setData(cityDots(sets, state.nation, state.nb, state.ng));
+    map.getSource('dots').setData(cityDots(sets, state.nation, state.nb, state.ng, state.year));
   }
   renderPanel();
   map.triggerRepaint();
@@ -128,7 +140,7 @@ function apply() {
   u.searchParams.set('grid', state.grid); u.searchParams.set('form', state.form);
   u.searchParams.set('bounds', KEYS.filter(b => state.bounds.has(b)).join(','));
   u.searchParams.delete('mask');
-  for (const k of ['view', 'metric', 'nb', 'ng']) nation ? u.searchParams.set(k, state[k]) : u.searchParams.delete(k);
+  for (const k of ['view', 'metric', 'year', 'nb', 'ng']) nation ? u.searchParams.set(k, state[k]) : u.searchParams.delete(k);
   if (nation && state.nation) u.searchParams.set('nation', state.nation.a2); else if (N || !nation) u.searchParams.delete('nation');
   history.replaceState(history.state, '', u);
 }
@@ -137,7 +149,8 @@ async function loadNations() {
   if (loadNations.busy) return;
   loadNations.busy = true;
   try {
-    N = parseNations(await json(BASE + 'nations.json'));
+    N = parseNations(...await Promise.all(['nations.json', 'history.json'].map(f => json(BASE + f))));
+    $('#year').max = N.years.length - 1;
     map.getSource('nations').setData(new URL(BASE + 'countries.geojson', location.href).href);
     const a2 = params.get('nation');
     if (a2) state.nation = N.list.find(c => c.a2 === a2) ?? null;
@@ -147,7 +160,7 @@ async function loadNations() {
 }
 function nationLegend() {
   const M = METRICS[state.metric], l = legendHTML(state.metric);
-  $('#lname').textContent = M.name; $('#lcell').textContent = '';
+  $('#lname').textContent = M.name; $('#lcell').textContent = `${state.year}년`;
   $('#ramp').style.background = l.ramp; $('#ticks').innerHTML = l.ticks;
   $('#lnote').textContent = `밝을수록 집중된 나라입니다.${M.cities > 1 ? ' 회색은 도시가 둘 미만입니다.' : ''}`;
   $('#total').textContent = '나라를 누르면 세 경계를 비교합니다.';
@@ -171,7 +184,14 @@ function renderPanel() {
   if (!open) return;
   if (isCity()) return renderCity();
   const c = state.nation;
-  P.innerHTML = c ? nationHTML(N, c, state.metric, state.nb, state.ng) : rankHTML(N, state.metric, state.nb, state.ng);
+  const kept = P.scrollTop, cmp = state.cmp === undefined ? N.list.find(x => x.a2 === (c?.a2 === 'KR' ? 'JP' : 'KR')) : state.cmp === c ? null : state.cmp;
+  P.innerHTML = c ? nationHTML(N, c, state.metric, state.nb, state.ng, state.year, cmp) : rankHTML(N, state.metric, state.nb, state.ng, state.year);
+  P.scrollTop = kept;
+  if (c) {
+    bindChart(P, trend(N, c, cmp, state.metric, state.year), state.metric === 'half' ? null : y => { state.year = y; apply(); });
+    const q = P.querySelector('#cmp');
+    if (q) q.onchange = () => { state.cmp = N.byI.get(+q.value) ?? null; renderPanel(); };
+  }
   P.querySelector('.x').onclick = () => { state.rank = false; pickNation(null); };
   for (const b of P.querySelectorAll('[data-i]')) b.onclick = () => pickNation(N.byI.get(+b.dataset.i), true);
   const t = P.querySelector('#toRank');
@@ -187,9 +207,20 @@ function pickNation(c, fly) {
   }
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let ucHist = null;
+async function cityTrend(c) {
+  const u = family(sets, c).uc, box = $('#ucTrend');
+  if (!u || !box) return;
+  try { ucHist ??= await json(BASE + 'uc_history.json'); } catch (e) { console.error(e); return; }
+  if (state.city !== c || !box.isConnected) return;
+  const opt = { years: ucHist.years, series: [{ name: '인구', color: '#8fd6c3', vals: ucHist.pop[sets.uc.indexOf(u)].map(v => v * ucHist.unit) }], fmt: people, at: ucHist.years.indexOf(NOW) };
+  box.innerHTML = `<h3>도시중심부 인구의 변화 <small>1975~2030년</small></h3>${lineChart(opt)}<p class="note">2025년 경계를 고정하고 센 값이며, 점선은 전망입니다.</p>`;
+  bindChart(box, opt);
+}
 function renderCity() {
   $('#city').innerHTML = cityHTML(sets, state.city, state.grid);
   $('#city .x').onclick = () => select(null);
+  cityTrend(state.city);
 }
 function select(c, fly) {
   state.city = c;
@@ -230,13 +261,23 @@ map.on('load', () => {
     select(hits.sort((a, b) => a.area - b.area)[0] ?? null);
   });
   const place = (tip, p) => { tip.style.transform = `translate(${Math.min(p.x + 14, innerWidth - 170)}px,${Math.min(p.y + 14, innerHeight - 90)}px)`; };
+  let timer = null;
+  const stop = () => { clearInterval(timer); timer = null; $('#play').textContent = '▶'; $('#play').setAttribute('aria-label', '연도 재생'); };
+  const go = i => { state.year = N.years[i]; apply(); };
+  $('#year').oninput = e => { stop(); go(+e.target.value); };
+  $('#play').onclick = () => {
+    if (timer) return stop();
+    if (N.years.indexOf(state.year) === N.years.length - 1 || state.year === NOW) go(0);
+    $('#play').textContent = '❚❚'; $('#play').setAttribute('aria-label', '일시정지');
+    timer = setInterval(() => { const i = N.years.indexOf(state.year) + 1; if (i >= N.years.length || isCity() || state.metric === 'half') return stop(); go(i); if (i === N.years.length - 1) stop(); }, 900);
+  };
   let token = 0;
   map.on('mousemove', async e => {
     const my = ++token, tip = $('#tip');
     if (!isCity()) {
       const h = map.queryRenderedFeatures(e.point, { layers: ['nations'] })[0], c = h && N?.byI.get(h.properties.i), M = METRICS[state.metric];
       tip.hidden = !c;
-      if (c) { const v = M.get(c, state.nb, state.ng); tip.innerHTML = `<b>${c.ko}</b><span>${v === null ? '도시가 둘 미만' : M.fmt(v)}</span>`; place(tip, e.point); }
+      if (c) { const v = M.get(c, state.nb, state.ng, state.year); tip.innerHTML = `<b>${c.ko}</b><span>${v === null ? '도시가 둘 미만' : M.fmt(v)}</span>`; place(tip, e.point); }
       return;
     }
     if (map.getZoom() < 6 || !use2d()) { tip.hidden = true; return; }

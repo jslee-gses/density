@@ -4,7 +4,7 @@ import numpy as np
 import pyproj
 from shapely.geometry import box
 sys.path.insert(0, str(Path(__file__).parents[1] / "pipeline"))
-import boundaries, columns, nations, tiles
+import boundaries, columns, history, nations, tiles
 from grid import lat_to_moll, moll_row_params
 
 P = pyproj.Transformer.from_crs(4326, "ESRI:54009", always_xy=True)
@@ -65,3 +65,9 @@ def test_half_area_and_city_system():
     assert nations.half_area(p, 100) == 0.01                 # 가장 조밀한 셀 하나가 절반을 넘는다
     s = nations.city_system(np.array([10.0, 60, 30]))
     assert s["n"] == 3 and s["hhi"] == 0.46 and list(s["order"]) == [1, 2, 0]
+
+
+def test_history_counts_only_cities_of_that_year():
+    s = history.systems(np.array([30_000, 200_000, 100_000.0]), np.array([7, 8, 9]))
+    assert s["n"] == 2 and s["top"] == [[8, 200000], [9, 100000]] and s["hhi"] == 0.5556
+    assert history.systems(np.array([10_000, 20_000.0]), np.array([1, 2]))["top"] == [[2, 20000]]

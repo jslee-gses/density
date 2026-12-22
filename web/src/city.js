@@ -72,6 +72,7 @@ export function cityHTML(sets, c, grid) {
   ${two('총밀도', c.pop_ghs / c.area, c.pop_wup / c.area)}
   ${two('체감밀도', c.pwd_ghs, c.pwd_wup)}
   ${two('인구', c.pop_ghs, c.pop_wup, people)}</tbody></table>
+  <div id="ucTrend"></div>
   ${notes.map(n => `<p class="note">${n}</p>`).join('')}
   <p class="note">밀도 단위는 명/km²입니다. 체감밀도는 1km 셀 밀도를 거주 인구로 가중평균한 값입니다.</p>`;
 }

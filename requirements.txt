@@ -6,3 +6,5 @@ shapely
 pmtiles
 pytest
 pycountry
+pandas
+pyreadr

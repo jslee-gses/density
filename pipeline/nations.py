@@ -88,6 +88,10 @@ def build(countries_path, cells: dict, titles: dict, sources: dict, left, top, o
             c = np.concatenate(cells[b])
             m = np.bincount(city * 256 + lf[c], weights=flat[c], minlength=len(cells[b]) * 256).reshape(-1, 256)
             m[(m < MIN_PART) & (m < m.max(1, keepdims=True))] = 0
+            if b == "uc" and key == "ghs":         # 연도별 계산(history.py)에서 쓸 국가별 몫
+                tot = np.bincount(city, weights=flat[c], minlength=len(cells[b]))
+                ci, ni = np.nonzero(m)
+                (out / "uc_parts.json").write_text(json.dumps([[int(n), int(i), round(float(m[i, n] / tot[i]), 5)] for i, n in zip(ci, ni) if n], separators=(",", ":")))
             for r in recs:
                 v = m[:, r["i"]]
                 ids = np.flatnonzero(v)

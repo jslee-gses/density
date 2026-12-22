@@ -26,6 +26,10 @@
       <label class="check"><input type="radio" name="metric" value="hhi"> 도시 집중 지수 (HHI)</label>
       <label class="check"><input type="radio" name="metric" value="half"> 인구 절반이 사는 땅</label>
     </fieldset>
+    <fieldset id="yearSet"><legend>연도 <b id="yearOut">2025</b></legend>
+      <div class="year"><button id="play" aria-label="연도 재생">▶</button><input id="year" type="range" min="0" max="11" step="1" aria-label="연도"></div>
+      <p class="hint" id="yearNote"></p>
+    </fieldset>
     <fieldset id="nbSet"><legend>도시 경계</legend>
       <div class="seg">
         <label><input type="radio" name="nb" value="efua"><span>eFUA</span></label>
@@ -33,7 +37,7 @@
         <label><input type="radio" name="nb" value="uc"><span>도시중심부</span></label>
       </div>
     </fieldset>
-    <fieldset><legend>인구 격자</legend>
+    <fieldset id="ngSet"><legend>인구 격자</legend>
       <div class="seg">
         <label><input type="radio" name="ng" value="ghs"><span>GHS-POP</span></label>
         <label><input type="radio" name="ng" value="wup"><span>GHS-WUP</span></label>
@@ -136,6 +140,7 @@
       <dt>1·2위 배율</dt><dd>1위 도시 인구 ÷ 2위 도시 인구</dd>
       <dt>HHI</dt><dd>각 도시가 그 나라 도시 인구 합계에서 차지하는 비중의 제곱합</dd>
       <dt>인구 절반이 사는 땅</dt><dd>밀도가 높은 1km 셀부터 더해 인구 절반이 되는 셀 수 ÷ 육지 셀 수. 도시 경계를 쓰지 않습니다. 사막처럼 사람이 살 수 없는 땅이 넓은 나라는 작게 나옵니다.</dd>
+      <dt>1975~2030년</dt><dd>GHS-UCDB에 실린 연도별 인구를 썼습니다. <b>2025년 도시중심부 경계를 과거에도 그대로 적용</b>한 값이라, 도시가 넓어진 효과가 아니라 같은 땅의 인구 변화를 보여줍니다. 전국 인구는 UN 세계인구전망 2022입니다. 2025년과 2030년은 전망이고, 오래된 연도일수록 추정의 불확실성이 큽니다.</dd>
       <dt>국가 구분</dt><dd>Natural Earth 국경으로 1km 셀마다 국가를 정했습니다. 국경을 넘는 도시는 나누어 셌고, 해외 영토는 본국에 포함된 경우가 있습니다.</dd>
     </dl>
   </section>
@@ -150,7 +155,7 @@
       <li>국경은 Natural Earth 자료이며 영유권에 대한 견해가 아닙니다.</li>
     </ul>
   </section>
-  <p class="src">인구·경계 자료 © European Union, JRC (GHSL). 원본을 합산하고 변환해 표시했습니다. 지도 라이브러리 MapLibre.</p>
+  <p class="src">인구·경계 자료 © European Union, JRC (GHSL). 국가 인구 © United Nations, DESA, Population Division, WPP 2022 (CC BY 3.0 IGO). 원본을 합산하고 변환해 표시했습니다. 지도 라이브러리 MapLibre.</p>
 </dialog>
 </body>
 </html>
