@@ -1,0 +1,7 @@
+numpy
+opencv-python-headless
+rasterio
+fiona
+shapely
+pmtiles
+pytest

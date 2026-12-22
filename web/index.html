@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="전 세계 1km 인구 격자와 도시권 경계를 지구본 위에서 비교합니다.">
+<title>밀도 지구본</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23123038'/><path d='M9 22V15h3v7zm5 0V8h3v14zm5 0v-9h3v9z' fill='%238fd6c3'/></svg>">
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<div id="map" aria-label="인구 밀도 지구본"></div>
+
+<header class="panel controls">
+  <h1>밀도 지구본</h1>
+  <button class="about" id="aboutBtn">자료와 한계</button>
+  <p id="total" class="total"></p>
+  <fieldset><legend>인구 격자</legend>
+    <div class="seg" id="grid">
+      <label><input type="radio" name="grid" value="ghs" checked><span>GHS-POP</span></label>
+      <label><input type="radio" name="grid" value="wup"><span>GHS-WUP</span></label>
+      <label><input type="radio" name="grid" value="diff"><span>차이</span></label>
+    </div>
+  </fieldset>
+  <fieldset><legend>표현</legend>
+    <div class="seg" id="form">
+      <label><input type="radio" name="form" value="3d" checked><span>기둥</span></label>
+      <label><input type="radio" name="form" value="2d"><span>평면</span></label>
+    </div>
+  </fieldset>
+  <label class="check"><input type="checkbox" id="efua" checked> eFUA 경계 <small>2015년 기준</small></label>
+  <div class="search">
+    <input id="q" type="search" placeholder="도시 검색 (영문)" aria-label="도시 검색" autocomplete="off">
+    <ul id="hits" hidden></ul>
+  </div>
+</header>
+
+<section class="panel legend" aria-label="범례">
+  <div class="ltitle"><b id="lname"></b><span id="lcell"></span></div>
+  <div id="ramp"></div><div id="ticks"></div>
+  <p id="lnote"></p>
+</section>
+
+<aside class="panel city" id="city" hidden></aside>
+<div id="tip" hidden></div>
+<dialog id="about">
+  <h2>자료와 한계</h2>
+  <dl>
+    <dt>GHS-POP R2023A</dt><dd>2025년, 1km. 센서스 인구를 건물 분포에 따라 격자로 배분한 추정치이며 총합은 UN WPP 2022에 맞춰져 있습니다.</dd>
+    <dt>GHS-WUP-POP R2025A</dt><dd>2025년, 1km. GHS-POP에서 파생되어 UN WPP 2024에 맞춘 격자로, WUP 2025의 바탕입니다. 콩고민주공화국·에리트레아·에티오피아·미얀마·네팔·파라과이·짐바브웨는 공간 배분도 수정되었습니다.</dd>
+    <dt>eFUA (GHS-FUA R2019A)</dt><dd>통근권을 확률 모형으로 추정한 2015년 경계입니다. OECD가 통근 통계로 정한 공식 FUA와 다릅니다. 이 화면의 2025년 인구는 2015년 경계를 고정하고 집계했습니다.</dd>
+    <dt>읽을 때 주의할 점</dt><dd>두 격자는 서로 독립된 관측이 아니므로 차이는 인구 변화가 아니라 추정 방식의 차이입니다. 평면 지도의 셀 값은 로그로 압축해 ±3% 오차가 있고, 도시 표의 값은 원본에서 직접 계산했습니다. 국경은 Natural Earth 자료이며 영유권에 대한 견해가 아닙니다.</dd>
+  </dl>
+  <p class="src">© European Union, JRC (GHSL). Schiavina et al. 2019, 2023, 2025 · Natural Earth · MapLibre</p>
+  <form method="dialog"><button>닫기</button></form>
+</dialog>
+</body>
+</html>

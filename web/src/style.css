@@ -1,0 +1,58 @@
+:root{--bg:#0a1218;--panel:rgba(14,24,31,.97);--line:#2b3b46;--ink:#eef5f4;--dim:#a3b5bb;--accent:#8fd6c3;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#05090c;color:var(--ink);font:15px/1.5 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all}
+#map{position:fixed;inset:0;background:radial-gradient(circle at 50% 50%,#0d1a22,#05090c 70%)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{position:fixed;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.controls{top:16px;left:16px;width:276px}
+h1{font-size:22px;line-height:1.2;margin:0;font-weight:750}
+.total{margin:4px 0 14px;color:var(--dim);font-variant-numeric:tabular-nums}
+fieldset{border:0;padding:0;margin:0 0 12px}
+legend{padding:0;margin-bottom:5px;font-size:13px;color:var(--dim)}
+.seg{display:flex;background:#0a1218;border-radius:7px;padding:3px}
+.seg label{flex:1;cursor:pointer}.seg input{position:absolute;opacity:0}
+.seg span{display:block;text-align:center;padding:5px 2px;border-radius:5px;font-size:14px;color:var(--dim)}
+.seg input:checked+span{background:#27414a;color:#fff;font-weight:600}
+.seg input:focus-visible+span{outline:2px solid var(--accent)}
+.check{display:flex;gap:8px;align-items:center;margin:2px 0 12px;cursor:pointer}.check input{accent-color:#ffb27a;width:16px;height:16px}
+small{color:var(--dim);font-size:13px;font-weight:400}
+.search{position:relative}
+.search input{width:100%;background:#0a1218;border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+#hits{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:#0e181f;border:1px solid var(--line);border-radius:8px;z-index:5}
+#hits button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:5px;padding:7px 8px;cursor:pointer}
+#hits button:hover,#hits button:focus{background:#1d2f38}
+.none{padding:8px;color:var(--dim);font-size:14px}
+.panel.legend{left:16px;bottom:16px;width:276px;padding:12px 16px}
+.ltitle{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}.ltitle span{color:var(--dim)}
+#ramp{height:10px;border-radius:3px}
+#ticks{position:relative;height:20px;font-size:12px;color:var(--dim);margin-top:3px}
+#ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}#ticks span:first-child{transform:none}#ticks span[style*="100%"]{transform:translateX(-100%)}
+#lnote{margin:4px 0 0;font-size:13px;color:var(--dim)}
+.city{top:16px;right:16px;width:336px;max-height:calc(100% - 32px);overflow:auto}
+.city[hidden]{display:none}
+.city h2{font-size:21px;line-height:1.25;margin:0 30px 0 0}.sub{margin:3px 0 12px;color:var(--dim)}
+.city h3{font-size:14px;margin:14px 0 4px}
+.x{position:absolute;right:8px;top:8px;width:32px;height:32px;background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{font-weight:400;text-align:left;color:var(--dim)}td,thead th:not(:first-child){text-align:right}
+tr>*{padding:5px 0;border-bottom:1px solid var(--line)}thead th{font-size:12px}
+.note{font-size:13px;color:var(--dim);margin:12px 0 0}
+#tip{position:fixed;left:0;top:0;z-index:4;pointer-events:none;background:#0e181f;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+#tip[hidden]{display:none}#tip b,#tip span{display:block}#tip span{color:var(--dim)}
+.about{position:absolute;right:12px;top:14px;background:none;border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:13px;cursor:pointer;color:var(--dim)}
+dialog{background:#0e181f;color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:600px;padding:24px}
+dialog::backdrop{background:rgba(0,0,0,.6)}dialog h2{margin:0 0 12px;font-size:20px}
+dt{font-weight:650;margin-top:12px}dd{margin:2px 0 0;color:#c6d3d6}.src{font-size:13px;color:var(--dim)}
+dialog button{background:#27414a;border:0;border-radius:7px;padding:8px 18px;cursor:pointer}
+.maplibregl-ctrl-group{background:var(--panel)!important;border:1px solid var(--line)}.maplibregl-ctrl-group button+button{border-color:var(--line)}
+.maplibregl-ctrl-icon{filter:invert(1)}
+@media(max-width:760px){
+  .controls{top:8px;left:8px;right:8px;width:auto;padding:12px}
+  .controls h1{font-size:18px;display:inline}.total{display:inline;margin:0 0 0 8px;font-size:13px}
+  .controls fieldset{margin:8px 0 0}.controls legend{display:none}.check{margin:8px 0}
+  .panel.legend{left:8px;right:56px;bottom:8px;width:auto;padding:10px 12px}#lnote{display:none}
+  .city{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:52%;z-index:3}
+  .about{top:9px;right:9px}
+  .has-city .legend{display:none}
+}

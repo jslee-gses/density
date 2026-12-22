@@ -1,0 +1,41 @@
+import sys
+from pathlib import Path
+import numpy as np
+import pyproj
+from shapely.geometry import box
+sys.path.insert(0, str(Path(__file__).parents[1] / "pipeline"))
+import boundaries, columns, tiles
+from grid import lat_to_moll, moll_row_params
+
+P = pyproj.Transformer.from_crs(4326, "ESRI:54009", always_xy=True)
+
+
+def test_mollweide_matches_proj():
+    lon, lat = np.array([127.0, -74, 151.2, -179]), np.array([37.55, 40.7, -33.9, 71])
+    x, y = P.transform(lon, lat)
+    la, k = moll_row_params(y)
+    assert np.allclose(la, lat, atol=1e-6) and np.allclose(x * k, lon, atol=1e-6)
+    yy, kx = lat_to_moll(lat)
+    assert np.allclose(yy, y, atol=0.01) and np.allclose(kx * lon, x, atol=0.01)
+
+
+def test_columns_preserve_population():
+    g = np.zeros((18000, 36082), "f4")
+    x, y = P.transform(126.98, 37.57)
+    g[int((9e6 - y) / 1000), int((x + 18041000) / 1000)] = 12345
+    lon, lat, area, (v,) = columns.aggregate([g], -18041000, 9e6, 50)
+    i = v.argmax()
+    assert v.sum() == 12345 and abs(lon[i] - 126.98) < .4 and abs(lat[i] - 37.57) < .3
+    assert np.allclose(area[np.abs(lat) < 80], 2500, rtol=.02)
+
+
+def test_encoding_error_within_3_percent():
+    d = np.geomspace(1, 350000, 5000)
+    assert np.max(np.abs(tiles.decode(tiles.encode(d)) / d - 1)) < .03
+    assert tiles.encode(np.array([0.0, 0.2]))[0] == 0
+
+
+def test_zonal_counts_only_cells_inside_polygon():
+    g = np.ones((100, 100), "f4") * 10
+    n, [(p, pw)] = boundaries.zonal(box(10000, -40000, 30000, -20000), [g], 0, 0)
+    assert (n, p, pw) == (400, 4000, 10)

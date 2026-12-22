@@ -1,0 +1,14 @@
+{
+  "name": "density-globe",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview", "test": "node --test" },
+  "dependencies": {
+    "maplibre-gl": "6.23.1",
+    "pmtiles": "4.5.0",
+    "pretendard": "1.3.9",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
+  },
+  "devDependencies": { "vite": "^8.0.0" }
+}
