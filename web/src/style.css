@@ -31,7 +31,7 @@ legend{padding:0;margin-bottom:5px;font-size:13px;color:var(--dim)}
 .rank em,.bars em{font-style:normal;font-variant-numeric:tabular-nums}.gap{border-top:1px dashed var(--line);margin:6px 0}
 .bars li{display:grid;grid-template-columns:112px 1fr 64px;align-items:center;gap:8px;font-size:14px;padding:3px 0}.bars i{display:block;height:9px;border-radius:0 4px 4px 0;background:#43aaa3}
 .bars span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars em{text-align:right}
-#openList{margin:0 0 4px}.ng3 label:last-child{flex:1.9}.city .places td small{display:inline;font-size:11px}.places button{background:none;border:0;padding:0;cursor:pointer;color:var(--ink);text-align:left}.places button:hover{text-decoration:underline}.places .on th button{color:var(--accent);font-weight:650}.places .on td{font-weight:650}
+#openList,#openRank{margin:0 0 4px}.ng3 label:last-child{flex:1.9}.city .places td small{display:inline;font-size:11px}.places button{background:none;border:0;padding:0;cursor:pointer;color:var(--ink);text-align:left}.places button:hover{text-decoration:underline}.places .on th button{color:var(--accent);font-weight:650}.places .on td{font-weight:650}
 .rank .me{background:#27414a}.rank .me span{font-weight:650}.rank .me i{background:#ff8f3d}.rank b{white-space:nowrap}.more{margin-top:8px}
 .link{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
 .city td small{display:block;font-size:12px}.half{margin:12px 0 0}

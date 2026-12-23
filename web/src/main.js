@@ -31,7 +31,7 @@ const state = {
   nb: params.get('nb') in BOUNDS ? params.get('nb') : 'efua',
   ngroup: params.get('ngroup') in NATIONS ? params.get('ngroup') : 'all',
   ng: params.get('ng') === 'wup' ? 'wup' : 'ghs',
-  year: +params.get('year') || NOW, cmp: undefined, nation: null, rank: innerWidth > 760,
+  year: +params.get('year') || NOW, cmp: undefined, nation: null, rank: innerWidth > 760 || params.get('ngroup') in NATIONS,
 };
 
 const [meta, world, doc] = await Promise.all([
@@ -228,7 +228,7 @@ function legend() {
 function renderPanel() {
   const P = $('#city'), open = isCity() ? !!state.city : isRank() ? !!state.city || (!!G && state.list) : !!N && (!!state.nation || state.rank);
   P.hidden = !open;
-  $('#openList').hidden = !isRank() || open;
+  $('#openList').hidden = !isRank() || open; $('#openRank').hidden = state.view !== 'nation' || open || !N;
   document.body.classList.toggle('has-city', open);
   if (!open) return;
   if (state.city && !(state.view === 'nation')) return renderCity();
@@ -361,6 +361,7 @@ map.on('load', () => {
   player('#extPlay', '#extYear', { label: '확장 과정 재생', count: () => EXT.length, get: () => EXT.indexOf(state.ext), set: i => { state.ext = EXT[i]; apply(); },
     alive: () => isCity() && !!state.ext, restart: () => false });
   $('#ext').onchange = e => { state.ext = e.target.checked ? state.extYear : 0; if (state.ext && map.getZoom() < 6) state.form = '2d'; for (const i of document.getElementsByName('form')) i.checked = i.value === state.form; apply(); };
+  $('#openRank').onclick = () => { state.rank = true; renderPanel(); };
   $('#openList').onclick = () => { state.list = true; renderPanel(); };
   let token = 0;
   map.on('mousemove', async e => {
