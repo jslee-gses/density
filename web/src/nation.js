@@ -52,7 +52,7 @@ export function parseNations(doc, hist = {}) {
 export const NATIONS = {
   all: { name: '전체', has: (c, g) => c.pop[g] >= MIN_POP, note: '2025년 인구 100만 명 이상인 국가·지역의 순위입니다.' },
   oecd: { name: 'OECD', set: new Set('AU AT BE CA CL CO CR CZ DK EE FI FR DE GR HU IS IE IL IT JP KR LV LT LU MX NL NZ NO PL PT SK SI ES SE CH TR GB US'.split(' ')), note: 'OECD 38개 회원국의 순위입니다. 인구가 적은 룩셈부르크와 아이슬란드도 넣었습니다.' },
-  // 2025년 GHS-POP 인구가 한국의 1/3~3배, 국토 100만 km² 이하, 세계은행 FY2027 고소득국(대만은 분류 자료가 없어 직접 넣음)
+  // 2025년 GHS-POP 인구가 한국의 1/3~3배, 국토 100만 km² 이하, 세계은행 FY2027 고소득국
   peer: { name: '한국과 견줄 나라', set: new Set('KR TW CL JP NL GB FR ES RO IT PL DE'.split(' ')), note: '인구가 한국의 1/3~3배이고, 국토가 100만 km² 이하(한국의 약 10배)이며, 세계은행 고소득국인 12개국의 순위입니다.' },
 };
 const member = (G, c, g) => G.set ? G.set.has(c.a2) : G.has(c, g);
