@@ -6,7 +6,7 @@ import './style.css';
 import { ColumnLayer } from './columns.js';
 import { rasterSource } from './raster.js';
 import { css, cellFor } from './scale.js';
-import { METRICS, NOW, SERIES, cityDots, fillColor, legendHTML, nationHTML, parseNations, rankHTML, seriesOf, trend } from './nation.js';
+import { METRICS, NATIONS, NOW, SERIES, cityDots, fillColor, legendHTML, nationHTML, parseNations, rankHTML, seriesOf, trend } from './nation.js';
 import { GROUPS, MEASURES, SEOUL, parseGroups, placesHTML, rankDots, rankListHTML, rankTicks } from './rank.js';
 import { bindChart, lineChart } from './chart.js';
 import { BOUNDS, cityHTML, family, parse, search, searchIndex, nf, people } from './city.js';
@@ -29,6 +29,7 @@ const state = {
   group: params.get('group') in GROUPS ? params.get('group') : 'peer', measure: params.get('measure') in MEASURES ? params.get('measure') : 'den', all: false, list: true,
   metric: params.get('metric') in METRICS ? params.get('metric') : 'share',
   nb: params.get('nb') in BOUNDS ? params.get('nb') : 'efua',
+  ngroup: params.get('ngroup') in NATIONS ? params.get('ngroup') : 'all',
   ng: params.get('ng') === 'wup' ? 'wup' : 'ghs',
   year: +params.get('year') || NOW, cmp: undefined, nation: null, rank: innerWidth > 760,
 };
@@ -122,7 +123,7 @@ function apply() {
   // eFUA는 2025년만 있고, 과거·미래는 경계마다 격자가 정해져 있다. 2025년으로 돌아오면 고른 값을 되돌린다.
   if (past) { kept ??= [state.nb, state.ng]; if (state.nb === 'efua') state.nb = 'wup'; state.ng = SERIES[state.nb]; }
   else if (kept) { [state.nb, state.ng] = kept; kept = null; }
-  for (const n of ['nb', 'ng', 'metric', 'group', 'measure']) for (const i of document.getElementsByName(n)) i.checked = i.value === state[n];
+  for (const n of ['nb', 'ng', 'metric', 'group', 'measure', 'ngroup']) for (const i of document.getElementsByName(n)) i.checked = i.value === state[n];
   $('#yearSet').disabled = state.metric === 'half' || !N; $('#ngSet').disabled = past;
   $('#yearOut').textContent = state.year;
   if (N) { const ys = N.years[seriesOf(state.nb)]; $('#year').max = ys.length - 1; $('#year').value = ys.indexOf(state.year); }
@@ -149,7 +150,7 @@ function apply() {
   if (rank) map.getSource('dots').setData(G ? rankDots(G, seoul, state.group, state.measure) : EMPTY);
   if (nation && N) {
     $('#nbSet').disabled = !METRICS[state.metric].cities;
-    map.setPaintProperty('nations', 'fill-color', fillColor(N.list, state.metric, state.nb, state.ng, state.year));
+    map.setPaintProperty('nations', 'fill-color', fillColor(N.list, state.metric, state.nb, state.ng, state.year, state.ngroup));
     map.setFilter('nation-sel', ['==', ['get', 'i'], state.nation?.i ?? -1]);
     map.getSource('dots').setData(cityDots(sets, N, state.nation, state.nb, state.ng, state.year));
   }
@@ -167,7 +168,7 @@ function apply() {
   u.searchParams.set('bounds', KEYS.filter(b => state.bounds.has(b)).join(','));
   state.ext && city ? u.searchParams.set('ext', state.ext) : u.searchParams.delete('ext');
   u.searchParams.delete('mask');
-  for (const k of ['view', 'metric', 'year', 'nb', 'ng']) nation ? u.searchParams.set(k, state[k]) : u.searchParams.delete(k);
+  for (const k of ['view', 'metric', 'year', 'nb', 'ng', 'ngroup']) nation ? u.searchParams.set(k, state[k]) : u.searchParams.delete(k);
   for (const k of ['group', 'measure']) rank ? u.searchParams.set(k, state[k]) : u.searchParams.delete(k);
   if (rank) u.searchParams.set('view', 'rank');
   if (nation && state.nation) u.searchParams.set('nation', state.nation.a2); else if (N || !nation) u.searchParams.delete('nation');
@@ -208,7 +209,7 @@ function nationLegend() {
   const M = METRICS[state.metric], l = legendHTML(state.metric);
   $('#lname').textContent = M.name; $('#lcell').textContent = `${state.year}년`;
   $('#ramp').style.background = l.ramp; $('#ticks').innerHTML = l.ticks;
-  $('#lnote').textContent = `밝을수록 집중된 나라입니다.${M.cities > 1 ? ' 회색은 도시가 둘 미만입니다.' : ''}`;
+  $('#lnote').textContent = `밝을수록 집중된 나라입니다.${state.ngroup !== 'all' ? ' 비교 대상만 칠했습니다.' : ''}${M.cities > 1 ? ' 회색은 도시가 둘 미만입니다.' : ''}`;
   $('#total').textContent = '나라를 누르면 세 경계를 비교합니다.';
 }
 function legend() {
@@ -243,7 +244,7 @@ function renderPanel() {
   }
   const c = state.nation;
   const kept = P.scrollTop, cmp = state.cmp === undefined ? N.list.find(x => x.a2 === (c?.a2 === 'KR' ? 'JP' : 'KR')) : state.cmp === c ? null : state.cmp;
-  P.innerHTML = c ? nationHTML(N, c, state.metric, state.nb, state.ng, state.year, cmp) : rankHTML(N, state.metric, state.nb, state.ng, state.year);
+  P.innerHTML = c ? nationHTML(N, c, state.metric, state.nb, state.ng, state.year, cmp, state.ngroup) : rankHTML(N, state.metric, state.nb, state.ng, state.year, state.ngroup);
   P.scrollTop = kept;
   if (c) {
     bindChart(P, trend(N, c, cmp, state.metric, state.year, state.nb), state.metric === 'half' ? null : y => { state.year = y; apply(); });
@@ -252,6 +253,7 @@ function renderPanel() {
   }
   P.querySelector('.x').onclick = () => { state.rank = false; pickNation(null); };
   for (const b of P.querySelectorAll('[data-i]')) b.onclick = () => pickNation(N.byI.get(+b.dataset.i), true);
+  for (const b of P.querySelectorAll('[data-ngroup]')) b.onclick = () => { state.ngroup = b.dataset.ngroup; apply(); };
   const t = P.querySelector('#toRank');
   if (t) t.onclick = () => { state.rank = true; pickNation(null); };
 }
@@ -315,9 +317,9 @@ function select(c, fly) {
 
 map.on('load', () => {
   map.addLayer(columns, 'hit-efua');
-  for (const [name, key] of [['grid', 'grid'], ['form', 'form'], ['view', 'view'], ['group', 'group'], ['measure', 'measure'], ['metric', 'metric'], ['nb', 'nb'], ['ng', 'ng']]) for (const i of document.getElementsByName(name)) {
+  for (const [name, key] of [['grid', 'grid'], ['form', 'form'], ['view', 'view'], ['group', 'group'], ['measure', 'measure'], ['ngroup', 'ngroup'], ['metric', 'metric'], ['nb', 'nb'], ['ng', 'ng']]) for (const i of document.getElementsByName(name)) {
     i.checked = i.value === state[key];
-    i.onchange = () => { state[key] = i.value; if (['view', 'group', 'measure'].includes(key)) { $('#city').scrollTop = 0; state.list = true; } if (kept && key === 'nb') kept[0] = i.value; apply(); };
+    i.onchange = () => { state[key] = i.value; if (['view', 'group', 'measure', 'ngroup'].includes(key)) { $('#city').scrollTop = 0; state.list = true; } if (key === 'ngroup') { state.rank = true; state.nation = null; } if (kept && key === 'nb') kept[0] = i.value; apply(); };
   }
   for (const i of document.getElementsByName('bound')) {
     i.checked = state.bounds.has(i.value);

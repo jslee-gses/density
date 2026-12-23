@@ -1,5 +1,6 @@
 import test from 'node:test';
-import { METRICS, ranking, parseNations, trend } from '../src/nation.js';
+import fs from 'node:fs';
+import { METRICS, NATIONS, ranking, parseNations, trend } from '../src/nation.js';
 import { order, parseGroups, place } from '../src/rank.js';
 import assert from 'node:assert/strict';
 import { decode, cellFor, DMAX } from '../src/scale.js';
@@ -47,4 +48,16 @@ test('그룹 순위: 참고 도시는 순위를 밀어내지 않는다', () => {
   const G = parseGroups(doc, byId);
   assert.deepEqual(order(G, 'peer', 'den').map(x => [x.c.id, x.r]), [[2, null], [94, 1], [1, 2], [3, 3]]);
   assert.equal(place(G, 'peer', 'pop', byId.get(94)), 2); assert.equal(place(G, 'peer', 'pop', byId.get(2)), null);
+});
+
+test('한국과 견줄 나라는 인구·면적 기준에 맞고, 빠진 고소득국이 없다', () => {
+  const L = JSON.parse(fs.readFileSync(new URL('../public/data/nations.json', import.meta.url))).countries, kr = L.find(c => c.a2 === 'KR');
+  const ok = c => c.pop.ghs >= kr.pop.ghs / 3 && c.pop.ghs <= kr.pop.ghs * 3 && c.area <= 1e6;
+  // 세계은행 FY2027 고소득국 가운데 인구 1,500만 명 이상과 대만
+  const rich = 'US JP DE GB FR IT KR ES PL CA SA AU TW CL RO NL RU'.split(' ');
+  assert.deepEqual(L.filter(c => rich.includes(c.a2) && ok(c)).map(c => c.a2).sort(), [...NATIONS.peer.set].sort());
+  assert.equal(NATIONS.oecd.set.size, 38); assert.equal(L.filter(c => NATIONS.oecd.set.has(c.a2)).length, 38);
+  const at = (m, k) => ranking(L, m, 'efua', 'ghs', 2025, k).findIndex(r => r.c.a2 === 'KR') + 1;
+  assert.deepEqual(['share', 'ratio', 'hhi', 'half'].map(m => at(m, 'oecd')), [4, 5, 14, 21]);
+  assert.deepEqual(['share', 'ratio', 'hhi', 'half'].map(m => at(m, 'peer')), [1, 2, 1, 4]);
 });
