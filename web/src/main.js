@@ -7,6 +7,7 @@ import { ColumnLayer } from './columns.js';
 import { rasterSource } from './raster.js';
 import { css, cellFor } from './scale.js';
 import { METRICS, NOW, SERIES, cityDots, fillColor, legendHTML, nationHTML, parseNations, rankHTML, seriesOf, trend } from './nation.js';
+import { GROUPS, MEASURES, SEOUL, parseGroups, placesHTML, rankDots, rankListHTML, rankTicks } from './rank.js';
 import { bindChart, lineChart } from './chart.js';
 import { BOUNDS, cityHTML, family, parse, search, searchIndex, nf, people } from './city.js';
 
@@ -24,7 +25,8 @@ const state = {
   bounds: new Set((params.get('bounds') ?? 'efua').split(',').filter(b => b in BOUNDS)),
   city: null,
   ext: EXT.includes(+params.get('ext')) ? +params.get('ext') : 0, extYear: +params.get('ext') || 1975, ctab: 'den',
-  view: params.get('view') === 'nation' ? 'nation' : 'city',
+  view: ['nation', 'rank'].includes(params.get('view')) ? params.get('view') : 'city',
+  group: params.get('group') in GROUPS ? params.get('group') : 'peer', measure: params.get('measure') in MEASURES ? params.get('measure') : 'den', all: false, list: true,
   metric: params.get('metric') in METRICS ? params.get('metric') : 'share',
   nb: params.get('nb') in BOUNDS ? params.get('nb') : 'efua',
   ng: params.get('ng') === 'wup' ? 'wup' : 'ghs',
@@ -33,6 +35,7 @@ const state = {
 
 const [meta, world, doc] = await Promise.all([
   json(BASE + 'meta.json'), import('./basemap.json').then(m => m.default), json(BASE + 'cities.json')]);
+let G = null;                          // 비교 그룹은 순위 화면을 처음 열 때 받는다
 let N = null;                          // 국가 자료는 국가 화면을 처음 열 때 받는다
 const sets = parse(doc), index = searchIndex(sets);
 const byId = Object.fromEntries(Object.keys(BOUNDS).map(b => [b, new Map(sets[b].map(c => [c.id, c]))]));
@@ -71,10 +74,11 @@ const map = new maplibregl.Map({
         'line-width': ['interpolate', ['linear'], ['zoom'], 4, .5, 8, 1.6], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, .4, 7, .95] } })),
       ...KEYS.map(b => ({ id: 'sel-' + b, type: 'line', source: 'b-' + b, filter: ['==', ['get', 'id'], -1], paint: { 'line-color': COLOR[b], 'line-width': 3.2, ...(b === 'uc' && { 'line-dasharray': [3, 1.6] }) } })),
       { id: 'nation-sel', type: 'line', source: 'nations', filter: ['==', ['get', 'i'], -1], layout: { visibility: 'none' }, paint: { 'line-color': '#fff', 'line-width': 2.2 } },
-      { id: 'dots', type: 'circle', source: 'dots', layout: { visibility: 'none' }, paint: { 'circle-color': '#ff8f3d', 'circle-opacity': .75, 'circle-stroke-color': '#0a1218', 'circle-stroke-width': 1.5,
-        'circle-radius': ['*', .007, ['sqrt', ['get', 'pop']]] } },
-      { id: 'dot-labels', type: 'symbol', source: 'dots', layout: { visibility: 'none', 'text-field': ['get', 'name'], 'text-font': ['Pretendard Variable', 'sans-serif'], 'text-size': 13, 'symbol-sort-key': ['-', 0, ['get', 'pop']],
-        'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': ['interpolate', ['linear'], ['get', 'pop'], 5e4, .5, 4e6, 1.2, 4e7, 3.4], 'text-justify': 'auto' },
+      { id: 'dots', type: 'circle', source: 'dots', layout: { visibility: 'none', 'circle-sort-key': ['case', ['boolean', ['get', 'me'], false], 1, 0] }, paint: { 'circle-color': ['to-color', ['coalesce', ['get', 'color'], '#ff8f3d']], 'circle-opacity': ['case', ['has', 'color'], .92, .75],
+        'circle-stroke-color': ['case', ['boolean', ['get', 'me'], false], '#ff8f3d', '#0a1218'], 'circle-stroke-width': ['case', ['boolean', ['get', 'me'], false], 3, 1.5],
+        'circle-radius': ['coalesce', ['get', 'r'], ['*', .007, ['sqrt', ['get', 'pop']]]] } },
+      { id: 'dot-labels', type: 'symbol', source: 'dots', layout: { visibility: 'none', 'text-field': ['get', 'name'], 'text-font': ['Pretendard Variable', 'sans-serif'], 'text-size': 13, 'symbol-sort-key': ['case', ['boolean', ['get', 'me'], false], -1e10, ['-', 0, ['get', 'pop']]],
+        'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': ['case', ['has', 'r'], ['+', .35, ['/', ['to-number', ['get', 'r'], 0], 13]], ['interpolate', ['linear'], ['get', 'pop'], 5e4, .5, 4e6, 1.2, 4e7, 3.4]], 'text-justify': 'auto' },
         paint: { 'text-color': '#fff', 'text-halo-color': '#0a1218', 'text-halo-width': 1.6 } },
       { id: 'labels', type: 'symbol', source: 'cities', minzoom: 3.2,
         filter: ['>=', ['get', 'pop'], ['step', ['zoom'], 8e6, 4.5, 3e6, 6, 1e6, 7, 3e5]],
@@ -90,7 +94,9 @@ const TICKS = [['1', 0], ['10', 21.3], ['100', 42.6], ['1,000', 63.8], ['1만', 
 const columns = new ColumnLayer(meta, BASE);
 // 타일 값은 ±3% 근사라 유효숫자 두 자리만 보여준다.
 const approx = d => d < 1 ? '0' : `약 ${nf(+d.toPrecision(2))}`;
-const isCity = () => state.view === 'city';
+const isCity = () => state.view === 'city', isRank = () => state.view === 'rank';
+/** 순위 화면에서도 도시 가까이 가면 점 대신 격자를 보여준다. */
+const near = () => map.getZoom() >= 6.5;
 const use2d = () => state.form === '2d' || map.getZoom() >= 6.5;
 
 const loaded = new Set();
@@ -101,10 +107,11 @@ function loadBound(b) {
   map.getSource('b-' + b).setData(new URL(`${BASE}${b}.geojson`, location.href).href);
 }
 
-let kept = null, extShown = 0;
+let kept = null, extShown = 0, wasNear = false;
 function apply() {
-  const nation = !isCity();
-  $('#nationCtl').hidden = !nation; $('#cityCtl').hidden = nation;
+  const nation = state.view === 'nation', rank = isRank(), city = isCity();
+  $('#nationCtl').hidden = !nation; $('#cityCtl').hidden = !city; $('#rankCtl').hidden = !rank;
+  if (rank && !G) loadGroups();
   if (nation && !N) loadNations();
   if (state.metric === 'half') state.year = NOW;
   if (N) {
@@ -115,28 +122,31 @@ function apply() {
   // eFUA는 2025년만 있고, 과거·미래는 경계마다 격자가 정해져 있다. 2025년으로 돌아오면 고른 값을 되돌린다.
   if (past) { kept ??= [state.nb, state.ng]; if (state.nb === 'efua') state.nb = 'wup'; state.ng = SERIES[state.nb]; }
   else if (kept) { [state.nb, state.ng] = kept; kept = null; }
-  for (const n of ['nb', 'ng', 'metric']) for (const i of document.getElementsByName(n)) i.checked = i.value === state[n];
+  for (const n of ['nb', 'ng', 'metric', 'group', 'measure']) for (const i of document.getElementsByName(n)) i.checked = i.value === state[n];
   $('#yearSet').disabled = state.metric === 'half' || !N; $('#ngSet').disabled = past;
   $('#yearOut').textContent = state.year;
   if (N) { const ys = N.years[seriesOf(state.nb)]; $('#year').max = ys.length - 1; $('#year').value = ys.indexOf(state.year); }
   document.querySelector('[name=nb][value=efua]').disabled = past;
   $('#yearNote').textContent = state.metric === 'half' ? '이 지표는 2025년만 있습니다.' : !past ? '' : state.nb === 'wup' ? '연도마다 새로 정한 WUP 도시 경계입니다.' : '2025년 도시중심부 경계를 고정한 값입니다.';
+  document.body.dataset.view = state.view;
   columns.mode = state.grid === 'wup' ? 1 : 0;
-  columns.visible = !nation && state.form === '3d';
+  columns.visible = city && state.form === '3d';
   columns.masked = state.grid === 'efua';
   for (const g of GRIDS) {
-    const v = !nation && g === state.grid && use2d() ? 'visible' : 'none';
+    const v = (city && g === state.grid && use2d()) || (rank && g === 'ghs' && near()) ? 'visible' : 'none';
     if (map.getLayoutProperty('grid-' + g, 'visibility') !== v) map.setLayoutProperty('grid-' + g, 'visibility', v);
   }
   for (const b of KEYS) {
     const on = state.bounds.has(b);
-    if (on && !nation) loadBound(b);
-    for (const l of ['line-', 'hit-']) show(l + b, on && !nation);
+    if (on && city) loadBound(b);
+    for (const l of ['line-', 'hit-']) show(l + b, on && city);
     show('sel-' + b, !nation);
   }
-  show('labels', !nation);
-  show('extent', !nation && !!state.ext);
-  for (const l of ['nations', 'nation-sel', 'dots', 'dot-labels']) show(l, nation);
+  show('labels', city || (rank && near()));
+  show('extent', city && !!state.ext);
+  for (const l of ['nations', 'nation-sel']) show(l, nation);
+  for (const l of ['dots', 'dot-labels']) show(l, nation || (rank && !near()));
+  if (rank) map.getSource('dots').setData(G ? rankDots(G, seoul, state.group, state.measure) : EMPTY);
   if (nation && N) {
     $('#nbSet').disabled = !METRICS[state.metric].cities;
     map.setPaintProperty('nations', 'fill-color', fillColor(N.list, state.metric, state.nb, state.ng, state.year));
@@ -155,13 +165,32 @@ function apply() {
   const u = new URL(location.href);
   u.searchParams.set('grid', state.grid); u.searchParams.set('form', state.form);
   u.searchParams.set('bounds', KEYS.filter(b => state.bounds.has(b)).join(','));
-  state.ext && !nation ? u.searchParams.set('ext', state.ext) : u.searchParams.delete('ext');
+  state.ext && city ? u.searchParams.set('ext', state.ext) : u.searchParams.delete('ext');
   u.searchParams.delete('mask');
   for (const k of ['view', 'metric', 'year', 'nb', 'ng']) nation ? u.searchParams.set(k, state[k]) : u.searchParams.delete(k);
+  for (const k of ['group', 'measure']) rank ? u.searchParams.set(k, state[k]) : u.searchParams.delete(k);
+  if (rank) u.searchParams.set('view', 'rank');
   if (nation && state.nation) u.searchParams.set('nation', state.nation.a2); else if (N || !nation) u.searchParams.delete('nation');
   history.replaceState(history.state, '', u);
 }
 const show = (l, on) => map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+const seoul = byId.efua.get(SEOUL);
+async function loadGroups() {
+  if (loadGroups.busy) return;
+  loadGroups.busy = true;
+  try { G = parseGroups(await json(BASE + 'groups.json'), byId.efua); apply(); }
+  catch (e) { console.error(e); $('#total').textContent = '순위 자료를 불러오지 못했습니다. 새로고침해 주세요.'; }
+  loadGroups.busy = false;
+}
+function rankLegend() {
+  const M = MEASURES[state.measure];
+  $('#total').textContent = '도시를 누르면 자세히 봅니다.'; $('#ramp').style.background = css();
+  if (near()) { $('#lname').textContent = '인구밀도, 명/km²'; $('#ticks').innerHTML = TICKS; $('#lcell').textContent = '1km 셀'; $('#lnote').textContent = '색은 로그 척도입니다.'; return; }
+  $('#lname').textContent = m2(M); $('#lcell').textContent = '2025년';
+  if (G) { const [a, b] = rankTicks(G, state.group, state.measure); $('#ticks').innerHTML = `<span style="left:0%">${a}</span><span style="left:100%">${b}</span>`; }
+  $('#lnote').textContent = '원의 크기는 인구, 주황 테두리는 서울입니다.';
+}
+const m2 = M => M.name + (M.unit === '명' ? '' : `, ${M.unit}`);
 async function loadNations() {
   if (loadNations.busy) return;
   loadNations.busy = true;
@@ -183,6 +212,7 @@ function nationLegend() {
   $('#total').textContent = '나라를 누르면 세 경계를 비교합니다.';
 }
 function legend() {
+  if (isRank()) return rankLegend();
   if (!isCity()) return nationLegend();
   $('#lname').textContent = '인구밀도, 명/km²'; $('#ramp').style.background = css(); $('#ticks').innerHTML = TICKS;
   const col = state.form === '3d' && map.getZoom() < 6.85;
@@ -195,11 +225,22 @@ function legend() {
 
 /** 오른쪽 패널: 도시 화면이면 선택한 도시, 국가 화면이면 선택한 국가나 순위 */
 function renderPanel() {
-  const P = $('#city'), open = isCity() ? !!state.city : !!N && (!!state.nation || state.rank);
+  const P = $('#city'), open = isCity() ? !!state.city : isRank() ? !!state.city || (!!G && state.list) : !!N && (!!state.nation || state.rank);
   P.hidden = !open;
+  $('#openList').hidden = !isRank() || open;
   document.body.classList.toggle('has-city', open);
   if (!open) return;
-  if (isCity()) return renderCity();
+  if (state.city && !(state.view === 'nation')) return renderCity();
+  if (isRank()) {
+    const y = P.scrollTop;
+    P.innerHTML = rankListHTML(G, seoul, state.group, state.measure, state.all); P.scrollTop = y;
+    P.querySelector('.x').onclick = () => { state.list = false; renderPanel(); };
+    for (const b of P.querySelectorAll('[data-c]')) b.onclick = () => select(byId.efua.get(+b.dataset.c), true);
+    bindPlaces(P);
+    const t = P.querySelector('#all');
+    if (t) t.onclick = () => { state.all = !state.all; renderPanel(); };
+    return;
+  }
   const c = state.nation;
   const kept = P.scrollTop, cmp = state.cmp === undefined ? N.list.find(x => x.a2 === (c?.a2 === 'KR' ? 'JP' : 'KR')) : state.cmp === c ? null : state.cmp;
   P.innerHTML = c ? nationHTML(N, c, state.metric, state.nb, state.ng, state.year, cmp) : rankHTML(N, state.metric, state.nb, state.ng, state.year);
@@ -214,6 +255,7 @@ function renderPanel() {
   const t = P.querySelector('#toRank');
   if (t) t.onclick = () => { state.rank = true; pickNation(null); };
 }
+const bindPlaces = P => { for (const b of P.querySelectorAll('[data-g]')) b.onclick = () => { state.group = b.dataset.g; apply(); }; };
 function pickNation(c, fly) {
   state.nation = c;
   apply();
@@ -242,12 +284,18 @@ async function cityTrend(c) {
   box.innerHTML = `<h3>도시의 변화 <small>${years[0]}~${years.at(-1)}년</small></h3>
   <div class="tabs">${Object.entries(TABS).map(([t, [n]]) => `<button data-t="${t}" aria-pressed="${t === k}">${n}</button>`).join('')}</div>${lineChart(opt)}
   <p class="note">${f.wup ? 'WUP 도시는 연도마다 경계를 새로 정한 UN 값입니다.' : ''}${f.uc ? ' 고정 경계는 2025년 도시중심부 경계로 모든 연도를 센 값입니다.' : ''} 점선은 전망입니다.${born > 1975 ? ` 이 도시는 ${born}년부터 WUP 도시로 잡힙니다.` : ''}</p>`;
-  bindChart(box, opt, f.wup && (y => { state.ext = y; apply(); }));
+  bindChart(box, opt, f.wup && isCity() && (y => { state.ext = y; apply(); }));
   for (const b of box.querySelectorAll('[data-t]')) b.onclick = () => { state.ctab = b.dataset.t; cityTrend(c); };
 }
 function renderCity() {
-  $('#city').innerHTML = cityHTML(sets, state.city, state.grid);
-  $('#city .x').onclick = () => select(null);
+  const P = $('#city');
+  P.innerHTML = cityHTML(sets, state.city, isRank() ? 'ghs' : state.grid);
+  P.querySelector('.x').onclick = () => select(null);
+  if (isRank() && G) {
+    P.querySelector('.sub').insertAdjacentHTML('afterend', `<button class="link" id="toList">순위로 돌아가기</button>${placesHTML(G, state.city, state.group, state.measure)}`);
+    P.querySelector('#toList').onclick = () => { state.list = true; select(null); map.easeTo({ zoom: innerWidth < 700 ? 1 : 2.25, pitch: 0, duration: calm() ? 0 : 1400 }); };
+    bindPlaces(P);
+  }
   cityTrend(state.city);
 }
 function select(c, fly) {
@@ -267,16 +315,20 @@ function select(c, fly) {
 
 map.on('load', () => {
   map.addLayer(columns, 'hit-efua');
-  for (const [name, key] of [['grid', 'grid'], ['form', 'form'], ['view', 'view'], ['metric', 'metric'], ['nb', 'nb'], ['ng', 'ng']]) for (const i of document.getElementsByName(name)) {
+  for (const [name, key] of [['grid', 'grid'], ['form', 'form'], ['view', 'view'], ['group', 'group'], ['measure', 'measure'], ['metric', 'metric'], ['nb', 'nb'], ['ng', 'ng']]) for (const i of document.getElementsByName(name)) {
     i.checked = i.value === state[key];
-    i.onchange = () => { state[key] = i.value; if (kept && key === 'nb') kept[0] = i.value; apply(); };
+    i.onchange = () => { state[key] = i.value; if (['view', 'group', 'measure'].includes(key)) { $('#city').scrollTop = 0; state.list = true; } if (kept && key === 'nb') kept[0] = i.value; apply(); };
   }
   for (const i of document.getElementsByName('bound')) {
     i.checked = state.bounds.has(i.value);
     i.onchange = () => { state.bounds[i.checked ? 'add' : 'delete'](i.value); apply(); };
   }
-  map.on('zoom', () => { if (isCity() && (map.getLayoutProperty('grid-' + state.grid, 'visibility') === 'visible') !== use2d()) apply(); else legend(); });
+  map.on('zoom', () => { if (isRank()) return near() !== wasNear ? (wasNear = near(), apply()) : legend(); if (isCity() && (map.getLayoutProperty('grid-' + state.grid, 'visibility') === 'visible') !== use2d()) apply(); else legend(); });
   map.on('click', e => {
+    if (isRank()) {
+      const h = map.queryRenderedFeatures(e.point, { layers: near() ? ['labels'] : ['dots', 'dot-labels'] })[0];
+      return h ? select(byId.efua.get(h.properties.id), !near()) : select(null);
+    }
     if (!isCity()) {
       const h = map.queryRenderedFeatures(e.point, { layers: ['nations'] })[0];
       return N && pickNation(h ? N.byI.get(h.properties.i) ?? null : null);
@@ -307,19 +359,27 @@ map.on('load', () => {
   player('#extPlay', '#extYear', { label: '확장 과정 재생', count: () => EXT.length, get: () => EXT.indexOf(state.ext), set: i => { state.ext = EXT[i]; apply(); },
     alive: () => isCity() && !!state.ext, restart: () => false });
   $('#ext').onchange = e => { state.ext = e.target.checked ? state.extYear : 0; if (state.ext && map.getZoom() < 6) state.form = '2d'; for (const i of document.getElementsByName('form')) i.checked = i.value === state.form; apply(); };
+  $('#openList').onclick = () => { state.list = true; renderPanel(); };
   let token = 0;
   map.on('mousemove', async e => {
     const my = ++token, tip = $('#tip');
-    if (!isCity()) {
+    if (isRank() && !near()) {
+      const p = map.queryRenderedFeatures(e.point, { layers: ['dots'] })[0]?.properties;
+      tip.hidden = !p;
+      map.getCanvas().style.cursor = p ? 'pointer' : '';
+      if (p) { const c = byId.efua.get(p.id), M = MEASURES[state.measure]; tip.innerHTML = `<b></b><span>${m2(M)} ${M.fmt(M.get(c))}</span>`; tip.firstChild.textContent = p.name; place(tip, e.point); }
+      return;
+    }
+    if (!isCity() && !isRank()) {
       const h = map.queryRenderedFeatures(e.point, { layers: ['nations'] })[0], c = h && N?.byI.get(h.properties.i), M = METRICS[state.metric];
       tip.hidden = !c;
       if (c) { const v = M.get(c, state.nb, state.ng, state.year); tip.innerHTML = `<b>${c.ko}</b><span>${v === null ? '도시가 둘 미만' : M.fmt(v)}</span>`; place(tip, e.point); }
       return;
     }
-    if (map.getZoom() < 6 || !use2d()) { tip.hidden = true; return; }
+    if (map.getZoom() < 6 || !(use2d() || isRank())) { tip.hidden = true; return; }
     const [g, w, inside] = await raster.at(e.lngLat.lng, e.lngLat.lat).catch(() => [0, 0, false]);
     if (my !== token) return;
-    tip.hidden = !(g || w) || (state.grid === 'efua' && !inside);
+    tip.hidden = !(g || w) || (isCity() && state.grid === 'efua' && !inside);
     tip.innerHTML = `<b>1km 셀</b><span>GHS-POP ${approx(g)}</span><span>GHS-WUP ${approx(w)}</span>`;
     place(tip, e.point);
   });
@@ -342,4 +402,4 @@ q.oninput = () => {
 };
 q.onkeydown = e => { if (e.key === 'Enter') hits.querySelector('button')?.click(); if (e.key === 'Escape') { q.value = ''; hits.hidden = true; } };
 $('#aboutBtn').onclick = () => $('#about').showModal();
-window.__globe = { map, columns, select, sets, pickNation, nations: () => N };
+window.__globe = { map, columns, select, sets, pickNation, nations: () => N, groups: () => G };

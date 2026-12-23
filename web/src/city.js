@@ -18,6 +18,7 @@ export function parse(doc) {
     sets[b] = rows.map(r => {
       const o = Object.fromEntries(fields.map((f, i) => [f, r[i]])), c = { b, link: {}, n: {} };
       for (const f of fields) if (KEYS.includes(f)) c.link[f] = o[f]; else if (f.startsWith('n_')) c.n[f.slice(2)] = o[f]; else c[f] = o[f];
+      c.country = c.country.replace('Republicofthe', 'Republic of the');
       c.title = b === 'wup' ? shortName(c.name) || '이름 없는 도시' : c.name || '이름 없는 도시';
       return c;
     });

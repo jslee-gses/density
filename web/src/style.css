@@ -26,11 +26,13 @@ legend{padding:0;margin-bottom:5px;font-size:13px;color:var(--dim)}
 .cmp{display:block;margin:6px 0 0;font-size:14px;color:var(--dim)}select{font:inherit;color:var(--ink);background:#0a1218;border:1px solid var(--line);border-radius:6px;padding:4px 6px;max-width:220px}
 .rank,.bars{list-style:none;margin:10px 0 0;padding:0}
 .rank button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:5px;padding:5px 6px;cursor:pointer;text-align:left}
-.rank button:hover{background:#1b2d36}.rank b{width:26px;font-weight:400;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.rank button:hover{background:#1b2d36}.rank b{width:30px;flex:none;font-weight:400;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
 .rank span{flex:1}.rank em{width:58px;text-align:right}.city thead th{white-space:nowrap}.rank span i{display:block;height:4px;border-radius:2px;background:#43aaa3;margin-top:3px}
 .rank em,.bars em{font-style:normal;font-variant-numeric:tabular-nums}.gap{border-top:1px dashed var(--line);margin:6px 0}
 .bars li{display:grid;grid-template-columns:112px 1fr 64px;align-items:center;gap:8px;font-size:14px;padding:3px 0}.bars i{display:block;height:9px;border-radius:0 4px 4px 0;background:#43aaa3}
 .bars span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars em{text-align:right}
+#openList{margin:0 0 4px}.places button{background:none;border:0;padding:0;cursor:pointer;color:var(--ink);text-align:left}.places button:hover{text-decoration:underline}.places .on th button{color:var(--accent);font-weight:650}.places .on td{font-weight:650}
+.rank .me{background:#27414a}.rank .me span{font-weight:650}.rank .me i{background:#ff8f3d}.rank b{white-space:nowrap}.more{margin-top:8px}
 .link{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
 .city td small{display:block;font-size:12px}.half{margin:12px 0 0}
 fieldset:disabled{opacity:.4}
@@ -72,7 +74,7 @@ a{color:var(--accent)}.src{font-size:13px;color:var(--dim)}
 .maplibregl-ctrl-group{background:var(--panel)!important;border:1px solid var(--line)}.maplibregl-ctrl-group button+button{border-color:var(--line)}
 .maplibregl-ctrl-icon{filter:invert(1)}
 @media(max-width:760px){
-  #nationCtl .bounds{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}#nationCtl .bounds .check{margin:0;font-size:14px}.view{margin:8px 0 0}
+  #nationCtl .bounds,#rankCtl .bounds{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}#rankCtl .check small{display:none}#nationCtl .bounds .check,#rankCtl .bounds .check{margin:0;font-size:14px}.view{margin:8px 0 0}
   .city{max-height:40%!important}
   dialog dl{grid-template-columns:1fr;gap:0}dialog dd{margin-bottom:8px}
   .controls{top:8px;left:8px;right:8px;width:auto;padding:12px}

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import { METRICS, ranking, parseNations, trend } from '../src/nation.js';
+import { order, parseGroups, place } from '../src/rank.js';
 import assert from 'node:assert/strict';
 import { decode, cellFor, DMAX } from '../src/scale.js';
 import { shortName, parse, family, searchIndex, search, people } from '../src/city.js';
@@ -39,3 +40,11 @@ test('과거 연도는 시계열을 쓰고, 땅 비율은 2025년만 있다', ()
 });
 test('짧은 이름', () => assert.deepEqual(['Osaka [Kyoto]', 'Tōkyō (Tokyo)', 'Kyiv (Kiev)', 'Seoul'].map(shortName), ['Osaka', 'Tokyo', 'Kyiv', 'Seoul']));
 test('인구 표기', () => { assert.equal(people(8191988536), '81.92억'); assert.equal(people(25400315), '2,540만'); });
+
+test('그룹 순위: 참고 도시는 순위를 밀어내지 않는다', () => {
+  const C = [[94, 25, 5], [1, 36, 12], [2, 6, .7], [3, 14, 7]].map(([id, p, a]) => ({ id, pop_ghs: p, area: a, pwd_ghs: p, title: 'c' + id }));
+  const byId = new Map(C.map(c => [c.id, c])), doc = { oecd: [94, 1], gci: [94, 1, 3], big: [94, 1], peer: [94, 1, 3], ref: [2], names: { 94: 'Seoul' } };
+  const G = parseGroups(doc, byId);
+  assert.deepEqual(order(G, 'peer', 'den').map(x => [x.c.id, x.r]), [[2, null], [94, 1], [1, 2], [3, 3]]);
+  assert.equal(place(G, 'peer', 'pop', byId.get(94)), 2); assert.equal(place(G, 'peer', 'pop', byId.get(2)), null);
+});
